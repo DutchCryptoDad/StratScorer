@@ -14,7 +14,7 @@ def test_home_page(client):
     response = client.get('/')
     assert response.status_code == 200
     assert b'StratScorer2026' in response.data
-    assert b'v20261215i' in response.data
+    assert b'v20261215j' in response.data
     assert b'id="serviceHealth"' in response.data
     assert response.data.index(b'id="serviceHealth"') < response.data.index(b'class="header-actions"')
     assert b'not a claim of future or live profitability' in response.data
@@ -24,7 +24,7 @@ def test_favicon_assets(client):
     """Serve the versioned SVG and ICO linked by the shared template."""
     page = client.get("/").data
     for extension in ("svg", "ico"):
-        url = f"/static/favicon.{extension}?v=v20261215i"
+        url = f"/static/favicon.{extension}?v=v20261215j"
         assert f'href="{url}"'.encode() in page
         with client.get(url) as response:
             assert response.status_code == 200
@@ -36,7 +36,7 @@ def test_favicon_assets(client):
 def test_healthz_exposes_release_version(client):
     response = client.get('/healthz')
     assert response.status_code == 200
-    assert response.get_json() == {"status": "ok", "version": "v20261215i"}
+    assert response.get_json() == {"status": "ok", "version": "v20261215j"}
 
 
 @pytest.mark.parametrize(

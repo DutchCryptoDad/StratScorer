@@ -88,7 +88,7 @@ BATCH_ITEM_JOB_TIMEOUT = getattr(CONFIG, "batch_item_job_timeout", "24h")
 STALE_BATCH_MIN_AGE_SECONDS = int(getattr(CONFIG, "stale_batch_min_age_seconds", 600))
 ACTIVE_RQ_JOB_STATUSES = {'created', 'queued', 'started', 'deferred', 'scheduled'}
 MAX_BACKTEST_NOTE_LENGTH = 100_000
-APP_VERSION = "v20261215i"
+APP_VERSION = "v20261215j"
 
 
 @app.context_processor

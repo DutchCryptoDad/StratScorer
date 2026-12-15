@@ -339,7 +339,8 @@ fi
 REDIS_OK=$(systemctl is-active stratscorer-redis >/dev/null 2>&1 && echo "1" || echo "0")
 WORKER_OK=$(systemctl is-active stratscorer-worker >/dev/null 2>&1 && echo "1" || echo "0")
 WEB_OK=$(systemctl is-active stratscorer-web >/dev/null 2>&1 && echo "1" || echo "0")
-RECONCILER_OK=$(systemctl is-active stratscorer-reconciler.timer >/dev/null 2>&1 && echo "1" || echo "0")
+RECONCILER_OK=0
+"$INSTALL_DIR/.venv/bin/python" -IB "$INSTALL_DIR/reconciler_health.py" && RECONCILER_OK=1
 EXEC_START=$(systemctl show stratscorer-web --property=ExecStart --value)
 RUNTIME_OK=$([[ "$EXEC_START" == *"$INSTALL_DIR/.venv/bin/python $INSTALL_DIR/app.py"* ]] && echo "1" || echo "0")
 

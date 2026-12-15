@@ -150,7 +150,7 @@ def test_console_access(client, operator):
     url = "/api/admin/mcp"
     page = client.get("/admin/mcp")
     assert b"mcpConsole" in page.data and TOKEN.encode() not in page.data
-    assert page.data.count(b"v20261215i") >= 2
+    assert page.data.count(b"v20261215j") >= 2
     assert client.get(url).status_code == 403
     assert client.get(url, headers=HEADERS, environ_base={"REMOTE_ADDR": "192.0.2.1"}).status_code == 403
     response = client.get(url, headers=HEADERS)

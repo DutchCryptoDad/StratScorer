@@ -3,12 +3,12 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import shutil
-import subprocess
 
 from rq import Worker
 
 import CONFIG
 import database
+from reconciler_health import check_reconciler
 
 
 STATUS_RANK = {"green": 0, "orange": 1, "red": 2}
@@ -71,25 +71,7 @@ def _redis_and_worker_health(redis_connection, queue):
 
 
 def _safety_monitor_health():
-    try:
-        check = subprocess.run(
-            ["systemctl", "is-active", "stratscorer-reconciler.timer"],
-            capture_output=True,
-            text=True,
-            timeout=2,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return _result(
-            "Safety Monitor", "orange", "The reconciler timer state could not be checked."
-        )
-    state = check.stdout.strip()
-    if check.returncode == 0 and state == "active":
-        return _result("Safety Monitor", "green", "The orphan reconciler timer is active.")
-    return _result(
-        "Safety Monitor", "red",
-        f"The orphan reconciler timer is {state or 'unavailable'}; inspect stratscorer-reconciler.timer."
-    )
+    return _result("Safety Monitor", *check_reconciler())
 
 
 def _read_mem_available():
