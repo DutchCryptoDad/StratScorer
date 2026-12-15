@@ -420,6 +420,7 @@ verify_installation() {
         exit 1
     }
     bash deployment/check-mcp.sh "$INSTALL_DIR" || exit 1
+    "$INSTALL_DIR/.venv/bin/python" -IB "$INSTALL_DIR/reconciler_health.py" || exit 1
     log_success "Local HTTP interface responds on port $WEB_PORT"
 }
 

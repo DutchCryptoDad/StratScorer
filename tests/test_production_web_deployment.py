@@ -252,7 +252,7 @@ def test_safe_error_handler_does_not_expose_exception(client):
 def test_health_endpoint_is_minimal(client):
     response = client.get("/healthz")
     assert response.status_code == 200
-    assert response.get_json() == {"status": "ok", "version": "v20261215i"}
+    assert response.get_json() == {"status": "ok", "version": "v20261215j"}
     assert response.headers["Cache-Control"] == "no-store"
 
 

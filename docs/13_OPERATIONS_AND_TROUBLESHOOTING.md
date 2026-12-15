@@ -2,12 +2,24 @@
 
 ## Resource cutoffs and orphan recovery
 
-`stratscorer-reconciler.timer` checks once per minute for jobs whose RQ worker disappeared. It fails closed when Redis is unavailable and never retries the backtest. Inspect it with:
+`stratscorer-reconciler.timer` checks for jobs whose RQ worker disappeared.
+The first check is due one minute after the timer starts, including after an
+upgrade or reinstall. Each later check is due one minute after the previous
+service invocation finishes. It fails closed when Redis is unavailable and never retries the backtest. Inspect it with:
 
 ```bash
 sudo systemctl status stratscorer-reconciler.timer
+sudo systemctl list-timers --all stratscorer-reconciler.timer
 sudo journalctl -u stratscorer-reconciler.service -n 50 --no-pager
 ```
+
+The Safety Monitor checks scheduling. Look for `active (waiting)` with a
+next trigger, or `active (running)` during a check. Inspect the service
+journal separately for the outcome of each check. A timer that stays
+`active (elapsed)` with no next trigger cannot recover orphaned jobs.
+Installation and update checks fail in this state. If an older installation
+shows this symptom, upgrade to the corrected timer and verify two successive
+service completions in the journal. Keep the timer stopped during restoration.
 
 A subprocess exit of `-9` is shown as a probable memory exhaustion cutoff. A cutoff initiated by StratScorer includes measured peak RSS and the configured threshold in stored telemetry. The worker uses `OOMPolicy=continue` so a killed child does not force an otherwise healthy queue worker to stop; systemd still restarts the worker after an actual service failure.
 

@@ -193,7 +193,8 @@ echo ""
 echo -e "${BLUE}═══════════════════════════════════════════════════════════${NC}"
 WORKER_OK=$(systemctl is-active stratscorer-worker >/dev/null 2>&1 && echo "1" || echo "0")
 WEB_OK=$(systemctl is-active stratscorer-web >/dev/null 2>&1 && echo "1" || echo "0")
-RECONCILER_OK=$(systemctl is-active stratscorer-reconciler.timer >/dev/null 2>&1 && echo "1" || echo "0")
+RECONCILER_OK=0
+"$INSTALL_DIR/.venv/bin/python" -IB "$INSTALL_DIR/reconciler_health.py" && RECONCILER_OK=1
 
 if [ "$REDIS_OK" == "1" ] && [ "$WORKER_OK" == "1" ] && \
    [ "$WEB_OK" == "1" ] && [ "$RECONCILER_OK" == "1" ] && [ "$SCHEMA_OK" == "1" ] && \
