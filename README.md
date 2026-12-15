@@ -217,7 +217,8 @@ For full control from your workstation, choose **3** at **Web access** and type 
 | AI | Default disabled. For ChatGPT (OpenAI API), Claude (Anthropic API) or OpenRouter enter a model ID and API key. For local Ollama enter an installed model ID and optionally a key. Other keeps AI disabled and points to step 6. |
 | Discord | Default off. If enabled, paste a full webhook URL for a channel authorized to receive reports. |
 | First backtest | Default yes on a fresh setup. Creates spot and futures dry-run profiles, SampleStrategy, 5m and 1h intervals, a 1,000 USDT wallet and a January–March 2024 test range. No trades or jobs are started. |
-| Spot candles | Explicit yes downloads Binance BTC/USDT from November 2023 for warm-up through March 2024. Review the [data terms](THIRD_PARTY.md) first. If declined or unavailable, use step 5. The daily BTC benchmark is a [separate download](#market-data-and-btc-benchmark). |
+| Spot candles | Explicit yes downloads Binance BTC/USDT from November 2023 for warm-up through March 2024. Review the [data terms](THIRD_PARTY.md) first. If declined or unavailable, use step 5. |
+| BTC benchmark | Answer **y** to install daily BTC/USDT data for comparisons and market regimes. This [separate download](#market-data-and-btc-benchmark) defaults to no. If it fails, setup continues and you can retry in Admin. |
 
 Keys and webhook input are hidden. The installer saves them in `.env` with mode 0640, readable by the checkout owner and service group. It sends no test messages or model requests. Existing `.env` and Discord overrides are preserved. Choosing another port saves `WEB_PORT` in `deployment/config/runtime.env` while retaining other entries. Noninteractive input skips the prompts on a new host and refuses to replace an existing installation.
 
@@ -310,9 +311,9 @@ Open **Admin → Settings → Freqtrade Maintenance**. Downloads contact externa
 | Goal | What to do |
 |---|---|
 | **Run the example backtests** — required | Choose **List Spot Data**. Check BTC/USDT on **5m and 1h** from November 2023 for warm-up through March 2024. If data is missing, choose **Download Spot Data** and check again. |
-| **Enable the BTC benchmark and related analyses** — optional for backtests | Choose **Download BTC Benchmark**. This separate daily Binance BTC/USDT dataset is required by the MCP tools `get_btc_benchmark`, `get_market_regime_analysis` and `analyze_robustness`. |
+| **Enable the BTC benchmark and related analyses** — optional for backtests | Choose **Download / Update BTC Benchmark**. This separate daily Binance BTC/USDT dataset is required by the MCP tools `get_btc_benchmark`, `get_market_regime_analysis` and `analyze_robustness`. |
 
-After the benchmark download finishes, refresh Admin and check for **Installed through 2026-11-30 UTC.** You can use the benchmark with saved results without rerunning the backtests.
+Check **Installed through** in Admin. Use the same button again to append missing closed UTC days. Binance may publish yesterday’s data later. If the file is current, it stays unchanged. You can use the benchmark with saved results without rerunning the backtests.
 
 #### Run SampleStrategy
 

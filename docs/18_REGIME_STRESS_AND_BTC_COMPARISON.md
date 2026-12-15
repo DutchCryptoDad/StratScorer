@@ -2,7 +2,7 @@
 
 [Period charts](#period-charts) · [Stress diagnostics](#stress-diagnostics) · [BTC Comparison](#btc-comparison) · [Calculation details](#reading-the-numbers) · [All report tabs](START_HERE.md#backtest-report-tabs)
 
-**Missing benchmark?** Open **Admin → Settings → Freqtrade Maintenance → Download BTC Benchmark**. Refresh the page and check the installed-through date. This is separate from the candle download for backtesting. The fixed [daily BTC/USDT snapshot](01_INSTALLATION.md#install-the-optional-btc-benchmark) covers 17 August 2017 through 30 November 2026 UTC. Saved results can use it without a new backtest.
+**Missing benchmark?** Open **Admin → Settings → Freqtrade Maintenance → Download / Update BTC Benchmark**. Check the installed-through date in Admin. This is separate from the candle download for backtesting. The [daily BTC/USDT series](01_INSTALLATION.md#install-the-optional-btc-benchmark) starts on 17 August 2017. Repeat the download to extend it through the latest published closed UTC day. Saved results can use it without a new backtest.
 
 Calendar-year strategy data can still appear without BTC. The comparison and regime diagnostics require the daily file. A missing file can also explain `data_unavailable` from `get_btc_benchmark`, `get_market_regime_analysis` and `analyze_robustness`. These views use local data and do not call an AI provider.
 

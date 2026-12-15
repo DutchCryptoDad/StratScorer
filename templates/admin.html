@@ -134,7 +134,7 @@
 
                 <button type="button" class="btn-primary ft-cmd" data-cmd="download-btc-benchmark"
                         aria-describedby="btcDownloadHelp">
-                    📥 Download BTC Benchmark
+                    📥 Download / Update BTC Benchmark
                 </button>
 
                 <!-- Data Listing Commands -->
@@ -148,8 +148,8 @@
         </div>
 
         <p id="btcDownloadHelp" class="form-help">
-            BTC/USDT · Binance Spot · 1 day · 2017-08-17 to 2026-11-30 UTC.
-            This fixed benchmark is independent of the Freqtrade candle settings.
+            BTC/USDT · Binance Spot · 1 day · from 2017-08-17 through the latest published closed UTC day.
+            This benchmark is independent of the Freqtrade candle settings.
             <span id="btcDownloadStatus">{{ btc_status }}</span>
         </p>
         <div class="command-output-container" style="margin-top: 1.5rem;">
@@ -266,9 +266,9 @@
             const command = button.getAttribute('data-cmd');
             const isBenchmark = command === 'download-btc-benchmark';
             if (isBenchmark && !window.confirm(
-                'Download the fixed BTC/USDT benchmark from Binance for local use? ' +
-                'Check the provider terms first. The verified download takes precedence over ' +
-                'the checkout copy. Existing files are never overwritten.'
+                'Download or update the BTC/USDT benchmark from Binance for local use? ' +
+                'Review the provider terms first. Only missing closed days are added. ' +
+                'An update keeps one previous version for rollback.'
             )) return;
             const setBusy = busy => {
                 document.querySelectorAll('.ft-cmd').forEach(item => { item.disabled = busy; });
@@ -380,7 +380,9 @@
                                 outputPre.textContent += `\n\n❌ Command failed with exit code ${outputData.exit_code}`;
                             } else {
                                 if (isBenchmark) {
-                                    document.getElementById('btcDownloadStatus').textContent = 'Verified benchmark installed.';
+                                    const status = allLines.find(line => line.startsWith('Installed through '));
+                                    document.getElementById('btcDownloadStatus').textContent =
+                                        status || 'Refresh Admin to check coverage.';
                                 }
                                 outputDiv.classList.add('success');
                                 outputPre.textContent += `\n\n✅ Command completed successfully!`;

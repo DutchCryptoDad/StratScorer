@@ -39,7 +39,7 @@ Missing controls? Read-only LAN access exposes a reduced menu. See [access modes
 1. **Admin → Settings → Freqtrade Maintenance → List Spot Data**. Check BTC/USDT on 5m and 1h, including November and December 2023 for warm-up. **Download Spot Data** supplies missing candles for the configured range.
 2. **Run Backtest**. Select SampleStrategy and only 5m. Choose **Add results**. Follow **Activity** until completion. Repeat for 1h.
 3. **All Results → Browse**. Check both result IDs, intervals, dates and market. A single job can produce multiple results. League can show just one. [Walk through the example](06_RESULTS_AND_INDICATORS.md#worked-example).
-4. **Admin → Settings → Freqtrade Maintenance → Download BTC Benchmark** is a separate, optional download. It enables BTC comparison and regime diagnostics for saved results. See [benchmark coverage](18_REGIME_STRESS_AND_BTC_COMPARISON.md).
+4. **Admin → Settings → Freqtrade Maintenance → Download / Update BTC Benchmark** installs the optional series if you skipped it during setup or adds missing closed days. It enables BTC comparison and regime diagnostics for saved results. See [benchmark coverage](18_REGIME_STRESS_AND_BTC_COMPARISON.md).
 
 ## Setup and operations
 

@@ -79,7 +79,7 @@ sudo /opt/ss26/deployment/health-check.sh
 | Goal | Action |
 |---|---|
 | Backtest spot or futures | Select **List Spot Data** or **List Futures Data**. Download missing candles for the corresponding market, then check the dates again. |
-| Compare saved results with BTC or investigate regimes | Select **Download BTC Benchmark**. It downloads an independent daily BTC/USDT series. Refresh the page and check the installed-through date. Existing backtests can use it immediately. |
+| Compare saved results with BTC or investigate regimes | Select **Download / Update BTC Benchmark**. It downloads an independent daily BTC/USDT series. Check the installed-through date in Admin. Existing backtests can use it immediately. |
 
 The [benchmark snapshot](01_INSTALLATION.md#install-the-optional-btc-benchmark) is independent of the backtest dates and selected candle intervals. Its status can be stale for recent runs yet fully cover an older run. The two market downloads below serve a different purpose.
 

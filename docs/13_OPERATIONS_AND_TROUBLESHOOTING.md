@@ -84,7 +84,7 @@ An import failure under `site-packages` points to the environment. Check the rep
 
 ### Missing BTC comparison or regime data
 
-A successful spot backtest only verifies the trading candles. Check **Admin → Settings → Freqtrade Maintenance → Download BTC Benchmark** and the installed date. Inspect [shared coverage](18_REGIME_STRESS_AND_BTC_COMPARISON.md#btc-comparison) before comparing figures.
+A successful spot backtest only verifies the trading candles. Check **Admin → Settings → Freqtrade Maintenance → Download / Update BTC Benchmark** and the installed date. Inspect [shared coverage](18_REGIME_STRESS_AND_BTC_COMPARISON.md#btc-comparison) before comparing figures.
 
 ### Web service active but page unavailable
 

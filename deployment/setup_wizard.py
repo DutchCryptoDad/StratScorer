@@ -240,6 +240,23 @@ def save_listener(port, owner, group):
     os.replace(handle.name, path)
 
 
+def install_benchmark():
+    """Fetch optional data with the service identity and allow offline setup."""
+    try:
+        result = subprocess.run(
+            ["runuser", "-u", "stratscorer", "--", str(ROOT / ".venv/bin/python"),
+             "-IBu", str(ROOT / "deployment/download_btc_benchmark.py"), "--latest"],
+            timeout=1800, check=False,
+        )
+        if result.returncode == 0:
+            print("BTC benchmark installed. Check coverage in Admin.")
+            return
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    print("WARNING: BTC benchmark download did not finish. Installation will continue. "
+          "Retry in Admin > Freqtrade Maintenance > Download / Update BTC Benchmark.")
+
+
 def main(port="5000"):
     """Collect all choices before writing any first-run settings."""
     service = pwd.getpwnam("stratscorer")
@@ -269,6 +286,9 @@ def main(port="5000"):
               "See docs/01_INSTALLATION.md.")
     download = (example or resume) and confirm("Download 5m and 1h Binance spot candles including warm-up now? "
                                    "Review THIRD_PARTY.md first.")
+    benchmark = not os.path.lexists(ROOT / "data/BTC_USDT-1d.feather") and confirm(
+        "Download the daily Binance BTC/USDT benchmark for BTC comparisons and market regimes? "
+        "Separate from trading candles. Review THIRD_PARTY.md first.")
     if example:
         prepare_example(service, download)
     if resume:
@@ -279,6 +299,8 @@ def main(port="5000"):
     if settings:
         create(env, settings.encode(), owner, service.pw_gid)
     save_listener(port, owner, service.pw_gid)
+    if benchmark:
+        install_benchmark()
     print("After startup, open /run using your selected web access mode. See README.md steps 3–5.")
 
 
