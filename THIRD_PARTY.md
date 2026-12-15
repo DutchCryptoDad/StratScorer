@@ -41,7 +41,11 @@ It selects 3,393 UTC days from 2017-08-17 through 2026-11-30 inclusive.
 Open, high, low and close are USDT per BTC. Volume is in BTC. The downloader
 converts Unix opening times to UTC midnight (milliseconds before 2025,
 microseconds thereafter), keeps those five numeric fields as doubles, and
-discards other columns and dates after the cutoff. It does not interpolate.
+discards other columns and dates after the monthly cutoff. The installer, Admin
+and the CLI flags `--latest` and `--update` extend this base with closed UTC days
+from Binance Spot daily archives. Each daily ZIP is verified against the provider's
+corresponding .CHECKSUM fetched at download time. These later checksums are not
+pinned in the repository. No missing prices are interpolated.
 Feather container bytes can vary by library version. The download reports
 the SHA-256 of the file actually installed. The pinned archives identify
 the input independently of Feather serialization.

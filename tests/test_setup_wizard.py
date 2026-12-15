@@ -52,7 +52,7 @@ def test_access_requires_explicit_confirmation(tmp_path, reply, host):
                                          ("4", "OPENROUTER"), ("5", "OLLAMA")])
 def test_models_and_discord(fresh, monkeypatch, capsys, number, name):
     """Validate hidden input, exact provider selection and file permissions."""
-    answers(monkeypatch, number, "bad\nINJECT=1", "demo/model:1", "yes", "no")
+    answers(monkeypatch, number, "bad\nINJECT=1", "demo/model:1", "yes", "no", "n")
     url = "https://discord.com/api/" + "webhooks/123/" + "x" * 20
     example = "fixture-value"
     hidden = iter(["bad\nINJECT=1", example, "invalid", url])
@@ -72,7 +72,7 @@ def test_models_and_discord(fresh, monkeypatch, capsys, number, name):
 @pytest.mark.parametrize("mode", ["", "6"])
 def test_default_and_other(fresh, monkeypatch, capsys, mode):
     """Disabled and Other need no credentials or network."""
-    answers(monkeypatch, mode, "", "n")
+    answers(monkeypatch, mode, "", "n", "n")
     wizard.main()
     assert dotenv_values(fresh / ".env") == {
         "AI_PROVIDER": "disabled", "AI_INCLUDE_ARCHIVED_STRATEGY_EXCERPTS": "false"}
@@ -85,7 +85,7 @@ def test_default_and_other(fresh, monkeypatch, capsys, mode):
 def test_sample(fresh, monkeypatch, capsys, outcome):
     """Validate both profiles, opt-in and incomplete market data handling."""
     monkeypatch.setenv("WEB_HOST", "0.0.0.0")
-    answers(monkeypatch, "", "", "", "n" if outcome == "no" else "y")
+    answers(monkeypatch, "", "", "", "n" if outcome == "no" else "y", "n")
     calls = []
 
     def simulate(command, **kwargs):
@@ -123,7 +123,7 @@ def test_preserve_existing(fresh, monkeypatch, existing):
     paths = [fresh / p for p in (existing, ".env", "deployment/config/runtime.env")]
     for path in paths:
         path.write_text("unchanged")
-    answers(monkeypatch)
+    answers(monkeypatch, "n")
     wizard.main()
     assert all(path.read_text() == "unchanged" for path in paths)
     assert not (fresh / "ud/futures2026_config.json").exists()
@@ -140,7 +140,7 @@ def test_exclusive_create(fresh):
 
 def test_invalid_profile_blocks_download(fresh, monkeypatch):
     """Stop before contacting the exchange or saving secrets on profile errors."""
-    answers(monkeypatch, "", "", "", "y")
+    answers(monkeypatch, "", "", "", "y", "n")
     calls = []
     monkeypatch.setattr(wizard, "freqtrade", lambda *args: calls.append(args[0]))
     with pytest.raises(ValueError, match="spot profile"):
@@ -168,7 +168,7 @@ def test_cancel_before_saving(fresh, monkeypatch):
 def test_save_alternate_web_port(fresh, monkeypatch, host):
     """Persist the chosen port and retain the intended listener scope."""
     monkeypatch.setenv("WEB_HOST", host)
-    answers(monkeypatch, "", "", "n")
+    answers(monkeypatch, "", "", "n", "n")
     wizard.main("5001")
     path = fresh / "deployment/config/runtime.env"
     assert dotenv_values(path).get("WEB_HOST", "127.0.0.1") == host
@@ -180,7 +180,7 @@ def test_port_change_preserves_runtime_overrides(fresh, monkeypatch):
     """Retain the existing host, Redis and comments when replacing a busy port."""
     path = fresh / "deployment/config/runtime.env"
     path.write_text("# local\nWEB_PORT=5111\nWEB_HOST=127.0.0.1\nREDIS_PORT=17000")
-    answers(monkeypatch, "", "", "n")
+    answers(monkeypatch, "", "", "n", "n")
     wizard.main("5001")
     assert path.read_text() == "# local\nWEB_HOST=127.0.0.1\nREDIS_PORT=17000\nWEB_PORT=5001\n"
 
@@ -204,7 +204,7 @@ def test_full_lan_persistence(fresh, monkeypatch):
     """Keep the explicit full mode with the selected service port."""
     monkeypatch.setenv("WEB_HOST", "0.0.0.0")
     monkeypatch.setenv("WEB_LAN_ACCESS", "full")
-    answers(monkeypatch, "", "", "n")
+    answers(monkeypatch, "", "", "n", "n")
     wizard.main("5001")
     assert dotenv_values(fresh / "deployment/config/runtime.env") == {
         "WEB_HOST": "0.0.0.0", "WEB_PORT": "5001", "WEB_LAN_ACCESS": "full"}
@@ -212,7 +212,7 @@ def test_full_lan_persistence(fresh, monkeypatch):
 
 def test_resume_failed_validation(fresh, monkeypatch):
     """Retry validation and download without replacing the original example."""
-    answers(monkeypatch, "", "", "", "y")
+    answers(monkeypatch, "", "", "", "y", "n")
     monkeypatch.setattr(wizard, "freqtrade", lambda *args: False)
     with pytest.raises(ValueError, match="spot profile"):
         wizard.main()
@@ -222,7 +222,7 @@ def test_resume_failed_validation(fresh, monkeypatch):
     before = [(p.stat().st_ino, p.read_bytes()) for p in paths]
     assert wizard.pending_example()
     calls = []
-    answers(monkeypatch, "", "", "y", "y")
+    answers(monkeypatch, "", "", "y", "y", "n")
     monkeypatch.setattr(wizard, "freqtrade", lambda *args: calls.append(args[0]) is None)
     wizard.main()
     assert calls == ["show-config", "show-config", "download-data"]
@@ -276,3 +276,34 @@ def test_configuration_import_permission_failure(fresh):
     assert "typing_extensions.py" in result.stderr
     assert "private diagnostic" not in result.stderr
     assert "README step 2" in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("reply,code", [("", 0), ("y", 0), ("y", 1), ("y", None)])
+def test_optional_benchmark_without_sample(fresh, monkeypatch, capsys, reply, code):
+    """Separate consent, service account, offline fallback and no implicit trading data."""
+    answers(monkeypatch, "", "", "n", reply)
+    calls = []
+
+    def simulate(command, **kwargs):
+        calls.append(command)
+        if code is None:
+            raise subprocess.TimeoutExpired(command, 1800)
+        return SimpleNamespace(returncode=code)
+
+    monkeypatch.setattr(wizard.subprocess, "run", simulate)
+    wizard.main()
+    assert calls == ([["runuser", "-u", "stratscorer", "--", str(fresh / ".venv/bin/python"),
+                       "-IBu", str(fresh / "deployment/download_btc_benchmark.py"), "--latest"]]
+                     if reply else [])
+    out = capsys.readouterr().out
+    assert ("Retry in Admin" in out) == (code != 0)
+    assert "After startup" in out
+
+
+def test_existing_benchmark_is_preserved(fresh, monkeypatch):
+    """An existing download is never replaced by the first-use wizard."""
+    path = fresh / "data/BTC_USDT-1d.feather"
+    path.write_bytes(b"existing")
+    answers(monkeypatch, "", "", "n")
+    wizard.main()
+    assert path.read_bytes() == b"existing"

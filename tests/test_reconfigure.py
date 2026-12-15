@@ -111,7 +111,7 @@ def test_invalid_dates(home, monkeypatch):
 def test_existing_profiles_after_archive(home, monkeypatch):
     """A fresh database can use the short range with external profiles unchanged."""
     original = {p: p.read_bytes() for p in wizard.USER_DATA.iterdir()}
-    answer(monkeypatch, "1", "n", "y")
+    answer(monkeypatch, "1", "n", "y", "n")
     monkeypatch.setenv("WEB_HOST", "127.0.0.1")
     wizard.main()
     assert "20240101-20240401" in (home / "data/CONFIG.local.py").read_text()

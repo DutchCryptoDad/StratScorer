@@ -4,7 +4,7 @@ from datetime import date
 from hashlib import sha256
 from io import BytesIO
 from unittest.mock import MagicMock
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import pytest
 
@@ -61,6 +61,7 @@ def test_admin_download(client, tmp_path, monkeypatch):
     monkeypatch.setattr(web.CONFIG, "db_dir", str(tmp_path))
     monkeypatch.setattr(web, "BTC_BENCHMARK_FILE", source.ROOT / filename)
     payload = _archive(monkeypatch, [1735603200000, 1735689600000000])
+    monkeypatch.setattr(source, "utc_today", lambda: date(2025, 1, 2))
     redis = MagicMock()
     monkeypatch.setattr(web, "redis_conn", redis)
     pipe = redis.pipeline.return_value.__enter__.return_value
@@ -82,7 +83,9 @@ def test_admin_download(client, tmp_path, monkeypatch):
     assert any("(1/1)" in line for line in events)
     pipe.expire.assert_called()
     original = dest.read_bytes()
-    assert client.post(route, json=command).status_code == 409
+    assert client.post(route, json=command).status_code == 200
+    assert "No changes" in events[-3]
+    assert events[-1] == "__EXIT_CODE__:0"
     assert dest.read_bytes() == original
     monkeypatch.setattr(web, "BTC_BENCHMARK_FILE", tmp_path / "other.feather")
     assert "custom" in client.post(route, json=command).get_json()["error"]
@@ -95,17 +98,103 @@ def test_public_archive_omits_local_candles():
     assert "/btc-data/*.zip export-ignore" in rules
 
 
+def _next_day(name):
+    """Serve the checksum and archive for the first day after the test manifest."""
+    archive_name = "BTCUSDT-1d-2025-01-02.zip"
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr(ZipInfo(archive_name[:-4] + ".csv"), "1735776000000000,11,15,8,14,100\n")
+    payload = buffer.getvalue()
+    if name == archive_name + ".CHECKSUM":
+        return f"{sha256(payload).hexdigest()}  {archive_name}\n".encode()
+    assert name == archive_name
+    return payload
+
+
 def test_explicit_update_and_rollback(tmp_path, monkeypatch):
-    """Failures preserve the active file and repeat installs keep rollback intact."""
+    """Append one completed day, preserve history on errors and roll back offline."""
     payload = _archive(monkeypatch, [1735603200000, 1735689600000000])
     path = tmp_path / "sample.feather"
-    path.write_bytes(b"prior")
+    source.build(path, lambda _: payload)
+    original = path.read_bytes()
+    monkeypatch.setattr(source, "utc_today", lambda: date(2025, 1, 3))
     with pytest.raises(TimeoutError):
         source.publish(path, lambda _: (_ for _ in ()).throw(TimeoutError()), update=True)
-    with pytest.raises(ValueError):
-        source.publish(path, lambda _: payload[:-1], update=True)
-    assert path.read_bytes() == b"prior"
-    source.publish(path, lambda _: payload, update=True)
-    assert "Already installed" in source.publish(path, lambda _: payload, update=True)
-    source.publish(path, lambda _: pytest.fail("offline"), rollback=True)
-    assert path.read_bytes() == b"prior"
+    with pytest.raises(ValueError, match="Checksum mismatch"):
+        source.publish(path, lambda n: _next_day(n) if n.endswith("CHECKSUM") else b"bad", update=True)
+    assert path.read_bytes() == original
+    source.publish(path, _next_day, update=True)
+    assert load_btc_daily(path).close.tolist() == [11, 11, 14]
+    inode = path.stat().st_ino
+    offline = lambda _: pytest.fail("Unexpected network access")
+    assert "No changes" in source.publish(path, offline, update=True)
+    assert path.stat().st_ino == inode
+    source.publish(path, offline, rollback=True)
+    assert path.read_bytes() == original
+
+
+def test_unpublished_day_and_gap(tmp_path, monkeypatch):
+    """A pending latest day is allowed. A gap further back aborts the update."""
+    import requests
+
+    payload = _archive(monkeypatch, [1735603200000, 1735689600000000])
+    path = tmp_path / "sample.feather"
+    source.build(path, lambda _: payload)
+    before = path.read_bytes()
+
+    def missing(name):
+        response = requests.Response()
+        response.status_code = 404
+        raise requests.HTTPError(response=response)
+
+    monkeypatch.setattr(source, "utc_today", lambda: date(2025, 1, 3))
+    assert "not published" in source.publish(path, missing, update=True)
+    monkeypatch.setattr(source, "utc_today", lambda: date(2025, 1, 4))
+    with pytest.raises(requests.HTTPError):
+        source.publish(path, missing, update=True)
+    assert path.read_bytes() == before
+
+
+def test_latest_and_admin_update(tmp_path, monkeypatch):
+    """Match fresh and incremental output and reject concurrent or linked destinations."""
+    import os
+
+    payload = _archive(monkeypatch, [1735603200000, 1735689600000000])
+    monkeypatch.setattr(source, "utc_today", lambda: date(2025, 1, 3))
+    path = tmp_path / "BTC_USDT-1d.feather"
+    fresh = tmp_path / "fresh.feather"
+    source.publish(fresh, lambda name: payload if name == "fixture.zip" else _next_day(name), latest=True)
+    path.symlink_to(fresh)
+    assert benchmark_download.start_download(None, tmp_path, path)[1] == 409
+    path.unlink()
+    source.build(path, lambda _: payload)
+    lock = source.acquire_lock(tmp_path)
+    try:
+        assert benchmark_download.start_download(None, tmp_path, path)[1] == 409
+    finally:
+        os.close(lock)
+    monkeypatch.setattr(benchmark_download.Thread, "start", lambda thread: thread.run())
+    monkeypatch.setattr(source, "download", lambda session, name: _next_day(name))
+    redis = MagicMock()
+    assert benchmark_download.start_download(redis, tmp_path, path)["success"]
+    assert load_btc_daily(path).equals(load_btc_daily(fresh))
+    assert len(load_btc_daily(path)) == 3
+
+
+def test_interrupted_extension_does_not_publish_partial_data(tmp_path, monkeypatch):
+    """A failure after a verified day preserves the original and its rollback slot."""
+    payload = _archive(monkeypatch, [1735603200000, 1735689600000000])
+    path = tmp_path / "sample.feather"
+    source.build(path, lambda _: payload)
+    original = path.read_bytes()
+    monkeypatch.setattr(source, "utc_today", lambda: date(2025, 1, 4))
+
+    def interrupted(name):
+        if name == "BTCUSDT-1d-2025-01-03.zip.CHECKSUM":
+            raise TimeoutError
+        return _next_day(name)
+
+    with pytest.raises(TimeoutError):
+        source.publish(path, interrupted, update=True)
+    assert path.read_bytes() == original
+    assert not (tmp_path / "sample.feather.previous").exists()

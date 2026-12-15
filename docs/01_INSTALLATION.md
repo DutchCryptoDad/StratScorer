@@ -150,7 +150,7 @@ the tested workload fitted at that moment.
 
 ## Set up the production checkout
 
-For the guided example, [install Freqtrade and create the empty user directory](#add-freqtrade-and-user-data) **before** running the command below. The interactive installer creates the subdirectories and offers to create both dry-run profiles, SampleStrategy and the test settings. Answer yes to the separate candle question to download 5m and 1h data. The [BTC benchmark](#install-the-optional-btc-benchmark) has its own download button in Admin.
+For the guided example, [install Freqtrade and create the empty user directory](#add-freqtrade-and-user-data) **before** running the command below. The interactive installer creates the subdirectories and offers to create both dry-run profiles, SampleStrategy and the test settings. Answer yes to the separate candle question to download 5m and 1h data. The [BTC benchmark](#install-the-optional-btc-benchmark) has a separate yes/no prompt, even if you skip the example. Answer **y** to install it. Skipping it or a failed download leaves setup free to continue. You can retry in Admin.
 
 The installer checks the Freqtrade launcher and configuration imports as `stratscorer`. A readable launcher can still refer to a private interpreter or an unreadable package. For the application and MCP environments it uses uv when present on the installer's PATH, otherwise pip. A failed hash check stops installation.
 
@@ -177,16 +177,26 @@ Application config stays in the checkout. Put integration secrets in `/opt/ss26/
 Public exports omit historical market data. Before using BTC and regime analysis,
 review the [Binance terms](https://www.binance.com/en/terms) and the
 [public data documentation](https://github.com/binance/binance-public-data).
-From **Admin → Settings → Freqtrade Maintenance**, click **Download BTC Benchmark**
-beside the Freqtrade Spot and Futures buttons. Confirm to request 112 monthly
-archives from data.binance.vision. Follow progress in Command Output.
+From **Admin → Settings → Freqtrade Maintenance**, click **Download / Update BTC Benchmark**
+beside the Freqtrade Spot and Futures buttons. Follow progress in Command Output.
 This action requires Redis and outbound HTTPS. It does not run Freqtrade.
+
+The first download verifies 112 monthly archives and adds subsequent daily archives.
+Later updates fetch only missing days after the last stored candle. Each daily ZIP
+must match its Binance SHA-256 checksum. The current UTC day is excluded. If
+yesterday's checksum is still unpublished, check the installed date and retry later.
+A gap earlier in the series or failed validation stops publication and leaves the
+active file unchanged. Updating does not revise previously downloaded prices.
 
 Alternatively, from the installation directory run the following as the service user.
 
 ```bash
-sudo -u stratscorer .venv/bin/python deployment/download_btc_benchmark.py
+sudo -u stratscorer .venv/bin/python deployment/download_btc_benchmark.py --update
 ```
+
+This installs the file if missing or extends it. For first installation only,
+`--latest` refuses to replace an existing file. Omitting all flags installs only
+the pinned historical series through 2026-11-30 and also refuses replacement.
 
 The standard installation stores the verified file under
 `data/BTC_USDT-1d.feather`. The console uses the configured database directory.
@@ -194,15 +204,14 @@ For a different directory supply the CLI option `--output /path/to/BTC_USDT-1d.f
 Use a directory readable and writable by the service account.
 A local download takes precedence over a checkout copy. A custom benchmark path
 takes precedence over both and disables the console download.
-The console and default command preserve existing files. Admin shows the installed end date and lag even offline.
-To upgrade an existing local download to this release's pinned monthly archives, run
-`sudo -u stratscorer .venv/bin/python deployment/download_btc_benchmark.py --update`.
+Admin shows the installed end date and lag even offline. Use the same button or
+`--update` command whenever you need newer data.
 This replaces the active file atomically after validation and keeps one previous version
 with a SHA-256 sidecar. Repeating an identical update preserves that backup.
 To restore it once, use the same command with `--rollback` instead of `--update`.
 Use the same output path for both operations. Rollback works offline.
 These commands apply to the managed file, so keep custom data at a separate path.
- On failure check connectivity, free space,
+On failure check connectivity, free space,
 permissions and upstream checksums. Retry only after resolving the cause.
 Reload the report to use the new data. See [benchmark coverage](18_REGIME_STRESS_AND_BTC_COMPARISON.md).
 
@@ -325,7 +334,7 @@ March 2024 and candle history starting November 2023 for warm-up. In Admin
 run **Download Spot Data** and **List Spot Data**. Check BTC/USDT coverage
 for both intervals. A local file may extend beyond the requested window.
 Keep shared candles and verify the actual start and end in the result.
-Download the BTC benchmark separately for comparison.
+If you skipped the BTC benchmark during setup, download it separately in Admin for comparison.
 
 In **Run Backtest**, choose SampleStrategy, **5m** only and **Add results**.
 Follow Activity to completion and verify 5m in the archived result and
