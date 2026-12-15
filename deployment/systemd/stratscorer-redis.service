@@ -1,0 +1,36 @@
+[Unit]
+Description=StratScorer Redis Server
+Documentation=https://redis.io/documentation
+After=network.target
+Before=stratscorer-worker.service
+
+[Service]
+Type=notify
+User=stratscorer
+Group=stratscorer
+EnvironmentFile=/opt/ss26/deployment/config/environment
+EnvironmentFile=-/opt/ss26/deployment/config/runtime.env
+ExecStart=/usr/bin/redis-server /opt/ss26/deployment/config/redis.conf --bind ${REDIS_HOST} --port ${REDIS_PORT}
+Restart=always
+RestartSec=5s
+TimeoutStopSec=10s
+
+# Security hardening
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/ss26/redis /opt/ss26/logs
+NoNewPrivileges=true
+PrivateDevices=yes
+
+# Resource limits
+LimitNOFILE=10032
+MemoryMax=512M
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=stratscorer-redis
+
+[Install]
+WantedBy=multi-user.target

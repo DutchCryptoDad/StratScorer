@@ -1,0 +1,990 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="report-container">
+    <div class="report-header">
+        <div class="report-heading">
+            <h1>{{ strategy_name }}</h1>
+            <span class="badge timeframe">{{ timeframe }}</span>
+        </div>
+        <div class="report-actions" role="group" aria-label="Report actions">
+            <button type="button" onclick="exportToWord()" class="btn-primary" id="exportBtn">📄 Export to Word</button>
+            <button type="button" onclick="downloadStrategyFile()" class="btn-primary" id="downloadStrategyBtn">⬇️ Download Strategy File</button>
+            <button type="button" onclick="downloadBacktestJSON()" class="btn-primary" id="downloadJsonBtn">⬇️ Download Backtest JSON</button>
+            <button type="button" onclick="sendToDiscord()" class="btn-primary" id="discordBtn">💬 Send to Discord</button>
+            <a href="{{ results_url }}" class="btn-primary">Back to List</a>
+        </div>
+    </div>
+
+    <div id="reportContent">
+    </div>
+
+    <aside class="score-caution">
+        <strong>Historical backtest · experimental scores</strong>
+        Future results may differ across markets and timeframes. Realized balances exclude losses on open positions.
+        Confidence measures sample coverage. Even a high score can describe a losing strategy.
+        Never use these scores alone to approve live trading.
+    </aside>
+    <section id="scoreSummary" class="score-preview" aria-live="polite"></section>
+
+    <!-- Tab Navigation -->
+    <div class="report-tabs">
+        <button class="tab-btn active" onclick="switchReportTab('performance')">📊 Performance Dashboard</button>
+        <button class="tab-btn" onclick="switchReportTab('charts')">📈 Charts Overview</button>
+        <button class="tab-btn" onclick="switchReportTab('activity')">🗓️ Trading Activity</button>
+        <button class="tab-btn" onclick="switchReportTab('trades')">📋 Trades</button>
+        <button class="tab-btn" onclick="switchReportTab('regimeStress')">🌦️ Regimes, Cycles &amp; Stress</button>
+        <button class="tab-btn" onclick="switchReportTab('btcBenchmark')">₿ BTC Comparison</button>
+        <button class="tab-btn" onclick="switchReportTab('performanceScore')">Performance Score</button>
+        <button class="tab-btn" onclick="switchReportTab('validation')">🛡️ Robustness</button>
+        <button class="tab-btn" onclick="switchReportTab('risk')">Risk Score</button>
+        <button class="tab-btn" onclick="switchReportTab('confidence')">Evidence Confidence</button>
+        <button class="tab-btn" onclick="switchReportTab('ai')">🤖 AI Analysis</button>
+        <button class="tab-btn" onclick="switchReportTab('notes')">📝 Notes</button>
+    </div>
+
+    <!-- Performance Dashboard Tab -->
+    <div id="performanceTab" class="tab-content active">
+        <!-- KPI Summary Cards -->
+        <div class="section-header">
+            <h2>Key Performance Indicators</h2>
+        </div>
+        <div id="kpiGrid" class="kpi-grid"></div>
+
+        <!-- Detailed Performance Metrics -->
+        <div class="performance-sections">
+            <!-- General Metrics -->
+            <div class="perf-section">
+                <h3>General Metrics</h3>
+                <div id="generalMetrics" class="metrics-grid"></div>
+            </div>
+
+            <!-- Trade Statistics -->
+            <div class="perf-section">
+                <h3>Trade Statistics</h3>
+                <div id="tradeStats" class="metrics-grid"></div>
+            </div>
+
+            <!-- Best/Worst Analysis -->
+            <div class="perf-section">
+                <h3>Best/Worst Analysis</h3>
+                <div id="bestWorstAnalysis" class="metrics-grid"></div>
+            </div>
+
+            <!-- Entry/Exit Analysis -->
+            <div class="perf-section">
+                <h3>Entry/Exit Reasons</h3>
+                <div class="metrics-split">
+                    <div>
+                        <h4>Entry Tags</h4>
+                        <div id="entryTags" class="table-wrapper">
+                            <table class="stats-table">
+                                <thead>
+                                    <tr>
+                                        <th>Tag</th>
+                                        <th>Count</th>
+                                        <th>Avg Profit</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div>
+                        <h4>Exit Reasons</h4>
+                        <div id="exitReasons" class="table-wrapper">
+                            <table class="stats-table">
+                                <thead>
+                                    <tr>
+                                        <th>Reason</th>
+                                        <th>Count</th>
+                                        <th>Avg Profit</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Trading Activity Tab -->
+    <div id="activityTab" class="tab-content">
+        <div class="section-header">
+            <div>
+                <h2>Busy and Quiet Trading Periods</h2>
+                <p class="text-secondary">Relative activity, realized profitability, and optional local market context.</p>
+            </div>
+        </div>
+
+        <form id="activityFilters" class="activity-filters">
+            <label>Pair
+                <select id="activityPair" name="pair"><option value="all">All pairs</option></select>
+            </label>
+            <label>Timeframe
+                <select id="activityTimeframe" name="timeframe" disabled>
+                    <option value="{{ timeframe }}">{{ timeframe }} (this result)</option>
+                </select>
+            </label>
+            <label>Direction
+                <select id="activityDirection" name="direction">
+                    <option value="all">Long and short</option>
+                    <option value="long">Long only</option>
+                    <option value="short">Short only</option>
+                </select>
+            </label>
+            <label>Outcome
+                <select id="activityOutcome" name="outcome">
+                    <option value="all">All trades</option>
+                    <option value="profitable">Profitable only</option>
+                    <option value="losing">Losing only</option>
+                    <option value="breakeven">Break-even only</option>
+                </select>
+            </label>
+            <label>Window type
+                <select id="activityMode" name="mode">
+                    <option value="calendar">Non-overlapping calendar windows</option>
+                    <option value="rolling">Overlapping rolling windows</option>
+                </select>
+            </label>
+            <label>Window length
+                <select id="activityWindowDays" name="window_days"></select>
+            </label>
+            <label class="activity-checkbox">
+                <input id="activityMarketContext" type="checkbox" checked>
+                Add local OHLCV context
+            </label>
+            <button class="btn-primary" type="submit">Apply filters</button>
+        </form>
+
+        <div id="activityStatus" class="info-card">
+            <div class="loading-text">Loading activity analysis...</div>
+        </div>
+        <div id="activitySummary" class="activity-summary"></div>
+        <div class="chart-card full-width">
+            <h3>Trade Activity and Expectancy Timeline</h3>
+            <div id="activityTimelineChart" class="chart-container activity-chart"></div>
+        </div>
+        <div class="perf-section">
+            <h3>Detected Periods</h3>
+            <div class="table-wrapper">
+                <table id="activityTable" class="stats-table">
+                    <thead>
+                        <tr>
+                            <th>Period</th><th>Class</th><th>Trades</th><th>Win rate</th>
+                            <th>Total profit</th><th>Expectancy</th><th>Market context</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="info-card activity-guidance">
+            <h3>How to interpret this analysis</h3>
+            <p><strong>Busy</strong> and <strong>quiet</strong> are relative to this strategy and filter selection, not universal trade-count targets. Busy profitability uses mean realized return per trade, so a high win rate alone cannot make a period profitable.</p>
+            <p>Use quiet periods to set operational expectations. Historical calendar quietness does not prove that the bot should be disabled in the future. Market-regime labels are descriptive; validate any activation rule separately before relying on it.</p>
+        </div>
+    </div>
+
+    <div id="performanceScoreTab" class="tab-content"><section data-score="performance"></section></div>
+    <div id="riskTab" class="tab-content"><section data-score="risk"></section></div>
+    <div id="confidenceTab" class="tab-content"><section data-score="confidence"></section></div>
+
+    <!-- Robustness Tab -->
+    <div id="validationTab" class="tab-content">
+        <section data-score="robustness"></section>
+        <div class="perf-section">
+            <h3>Robustness Validation (3-Test Stack)</h3>
+            <div id="validationSection" class="validation-section">
+                <div class="loading-text">Loading validation diagnostics...</div>
+            </div>
+            <!-- Full-width charts for better visibility -->
+            <div class="chart-card full-width">
+                <h4>Time-Slicing: Profit & Drawdown</h4>
+                <div id="robustSliceChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h4>Monte Carlo: Daily Portfolio Equity Percentiles</h4>
+                <p class="chart-description">Shows compact 5th, median, and 95th percentile paths from a moving-block
+                    bootstrap of realized daily portfolio returns. It does not compound individual trade returns.</p>
+                <div id="robustMcEquityChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h4>Monte Carlo: Drawdown Distribution</h4>
+                <p class="chart-description">Histogram of maximum drawdown across 1,000 simulations. Shows if backtest
+                    DD was typical or lucky.</p>
+                <div id="robustMcDdHistChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h4>Monte Carlo: Losing Streak Distribution</h4>
+                <p class="chart-description">Distribution of longest consecutive losing daily observations. Helps prepare for
+                    psychological challenges.</p>
+                <div id="robustMcLsHistChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h4>Monte Carlo: Summary Comparison</h4>
+                <p class="chart-description">Quick comparison of reconstructed realized drawdown and simulated tail metrics.</p>
+                <div id="robustMcChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h4>Rolling Returns (6M)</h4>
+                <div id="robustRollingReturnChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h4>Rolling Drawdowns (6M)</h4>
+                <div id="robustRollingDdChart" class="chart-container"></div>
+            </div>
+            <div class="info-card">
+                <p><strong>How to read this page:</strong></p>
+
+                <h4 style="margin-top: 1rem; color: #2563eb;">📊 Overall Pass/Fail</h4>
+                <p>A strategy must pass <strong>all three tests</strong> to pass this research gate. A single failure
+                    indicates potential instability; a pass is not proof of live profitability.</p>
+
+                <h4 style="margin-top: 1rem; color: #2563eb;">🔍 Test 1: Time-Slicing Stability</h4>
+                <p><strong>What it tests:</strong> Whether your strategy works consistently across different time
+                    periods, or if all profits came from one "lucky" window. Returns use portfolio P&amp;L relative to realized equity.</p>
+                <p><strong>Chart shows:</strong> Green bars = profit per 6-month slice, Red line = drawdown per slice
+                </p>
+                <p><strong>How to interpret:</strong></p>
+                <ul>
+                    <li>✅ <strong>Good:</strong> Most slices are profitable (above zero), profits spread evenly,
+                        consistent drawdowns</li>
+                    <li>⚠️ <strong>Warning:</strong> One huge profit bar (concentration), other slices flat or negative
+                    </li>
+                    <li>❌ <strong>Failure:</strong> &lt;60% slices profitable, or one slice &gt;60% of summed positive slice profits, or
+                        catastrophic outlier drawdown</li>
+                </ul>
+
+                <h4 style="margin-top: 1rem; color: #2563eb;">🎲 Test 2: Monte Carlo Validation (4 Charts)</h4>
+                <p><strong>What it tests:</strong> How the realized portfolio path changes when blocks of daily portfolio
+                    returns occur in a different order. Runs 1,000 moving-block simulations.</p>
+
+                <p><strong>Chart 1: Equity Path Distribution (Bundle Chart)</strong></p>
+                <ul>
+                    <li><strong>Shows:</strong> 5th, median, and 95th percentile equity paths from daily-return blocks</li>
+                    <li>✅ <strong>Good (Robust):</strong> Tight bundle of lines, all trending upward, narrow spread</li>
+                    <li>⚠️ <strong>Warning (Order-Dependent):</strong> Wide spread between lines, some paths drop
+                        significantly</li>
+                    <li>❌ <strong>Failure (Unstable):</strong> Diverging paths, many dropping below 1.0 (account loss)
+                    </li>
+                    <li><strong>Tip:</strong> Hover over any daily observation to compare the percentile paths across
+                        simulations</li>
+                </ul>
+
+                <p><strong>Chart 2: Drawdown Distribution Histogram</strong></p>
+                <ul>
+                    <li><strong>Shows:</strong> How often each drawdown level occurred across 1,000 simulations</li>
+                    <li><strong>Green bars:</strong> Frequency (how many simulations had this DD level)</li>
+                    <li><strong>Blue curve:</strong> Cumulative distribution (percentile tracking)</li>
+                    <li><strong>Red dashed line:</strong> Reconstructed realized daily drawdown</li>
+                    <li>✅ <strong>Good:</strong> Red line near the peak (your DD was typical), tight distribution, no
+                        fat tail</li>
+                    <li>⚠️ <strong>Lucky Backtest:</strong> Red line far left of peak (you got lucky, expect worse)</li>
+                    <li>❌ <strong>Fat Tail Risk:</strong> Long tail to the right (extreme drawdowns possible in
+                        simulations)</li>
+                    <li><strong>Key Question:</strong> "Where does the blue curve cross 95%?" → That's the DD level
+                        where 95% of simulations stayed below</li>
+                </ul>
+
+                <p><strong>Chart 3: Losing Streak Distribution Histogram</strong></p>
+                <ul>
+                    <li><strong>Shows:</strong> Distribution of longest consecutive losing daily observations across 1,000
+                        simulations</li>
+                    <li><strong>Orange bars:</strong> Frequency of each streak length</li>
+                    <li><strong>Red dashed line:</strong> p95 threshold (95% of simulations stayed below this)</li>
+                    <li>✅ <strong>Good:</strong> Most mass at 3-6 consecutive losses, p95 &le;12</li>
+                    <li>⚠️ <strong>Psychological Challenge:</strong> p95 = 10-15 (can you survive 15 losers in a row?)
+                    </li>
+                    <li>❌ <strong>Unacceptable:</strong> p95 &gt;15 (extreme psychological torture, likely to abandon
+                        strategy)</li>
+                    <li><strong>Limit:</strong> This daily losing streak is not a count of individual losing trades.</li>
+                </ul>
+
+                <p><strong>Chart 4: Summary Comparison</strong></p>
+                <ul>
+                    <li><strong>Shows:</strong> Quick bar chart comparing observed vs. simulated metrics</li>
+                    <li><strong>Use for:</strong> At-a-glance validation that MC p95/p99 aren't too inflated</li>
+                    <li><strong>Limitations:</strong> Doesn't show distribution shape—use the histograms above for full
+                        insight</li>
+                </ul>
+
+                <p><strong>Monte Carlo Pass/Fail Rules:</strong></p>
+                <ul>
+                    <li>❌ Fails if MC p95 DD &gt; 2× observed DD <strong>OR</strong> &gt;60% absolute</li>
+                    <li>❌ Fails if MC p99 DD &gt; 2.5× observed DD</li>
+                    <li>❌ Fails if p95 losing streak &gt;12 (default tolerance)</li>
+                </ul>
+
+                <h4 style="margin-top: 1rem; color: #2563eb;">🌊 Test 3: Rolling Performance & Underwater</h4>
+                <p>Monthly starts overlap. Partial windows count if at least ten trades closed. The streak counts successive eligible windows, including flat returns. Underwater time runs from the first close below a peak until recovery or the last observation. One month is 30 days.</p>
+                <p><strong>What it tests:</strong> Whether strategy maintains performance over time, or gets stuck in
+                    prolonged drawdowns.</p>
+
+                <p><strong>Rolling Returns Chart:</strong></p>
+                <ul>
+                    <li><strong>Shows:</strong> 6-month rolling window returns over time</li>
+                    <li>✅ <strong>Good:</strong> Mostly above zero, steady upward trend</li>
+                    <li>⚠️ <strong>Warning:</strong> Long stretches of negative returns (3+ consecutive windows)</li>
+                    <li>❌ <strong>Failure:</strong> &lt;60% windows profitable, or &gt;3 consecutive non-positive windows
+                    </li>
+                </ul>
+
+                <p><strong>Rolling Drawdowns Chart:</strong></p>
+                <ul>
+                    <li><strong>Shows:</strong> Maximum drawdown within each 6-month window</li>
+                    <li>✅ <strong>Good:</strong> Consistent, predictable DD levels</li>
+                    <li>⚠️ <strong>Warning:</strong> Increasing DD trend over time (strategy degrading)</li>
+                    <li>❌ <strong>Failure:</strong> Underwater duration &gt;18 months, or &gt;75% time underwater</li>
+                </ul>
+
+                <h4 style="margin-top: 1rem; color: #2563eb;">💡 Research Decision Framework</h4>
+                <p><strong>Keep as a research candidate if:</strong></p>
+                <ul style="color: #059669;">
+                    <li>✅ All three main tests pass</li>
+                    <li>✅ MC percentile band is reasonably tight</li>
+                    <li>✅ Your DD is near the histogram peak (typical result)</li>
+                    <li>✅ p95 losing streak is tolerable (&le;12)</li>
+                    <li>✅ Engine drawdown and methodology warnings are acceptable</li>
+                </ul>
+
+                <p><strong>Treat as unvalidated if:</strong></p>
+                <ul style="color: #dc2626;">
+                    <li>❌ Any test fails</li>
+                    <li>❌ MC percentile paths diverge widely (unstable)</li>
+                    <li>❌ DD histogram shows fat tail (extreme risk)</li>
+                    <li>❌ Your backtest DD is far left (lucky result, expect worse)</li>
+                    <li>❌ The result is unavailable or based on too little data</li>
+                </ul>
+
+                <p><strong>Passing is not authorization for live trading.</strong> These are in-sample diagnostics;
+                    use out-of-sample and paper-trading evidence before deployment.</p>
+
+                <h4 style="margin-top: 1rem; color: #2563eb;">🔧 Technical Details</h4>
+                <ul>
+                    <li><strong>Data source:</strong> Freqtrade starting balance plus absolute daily portfolio P&amp;L;
+                        trade percentages are never compounded as wallet returns</li>
+                    <li><strong>Time slices:</strong> Jan/Jul half-years, including partial periods with at least 10 trades. With no profitable slice the concentration check fails.</li>
+                    <li><strong>Monte Carlo:</strong> Block bootstrap with overlapping blocks (length = max(5, min(10,
+                        N/20))), 1,000 simulations, deterministic seed</li>
+                    <li><strong>Equity paths:</strong> Compact 5th/50th/95th percentile bands at at most 200 points</li>
+                    <li><strong>Histograms:</strong> Compact server-produced drawdown and losing-day distributions</li>
+                    <li><strong>Rolling windows:</strong> 6-month windows stepped monthly on global equity curve</li>
+                    <li><strong>Underwater:</strong> Time spent below previous equity peak on continuous curve</li>
+                    <li><strong>Thin periods:</strong> Slices/windows with &lt;10 trades shown but excluded from
+                        pass/fail ratios</li>
+                </ul>
+
+                <p style="margin-top: 1rem;"><strong>Method limitation:</strong> These validation tests use realized results.
+                    The Risk Score tab also shows sampled wallet drawdown when available.
+                    Neither series captures every price movement within a candle.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Overview Tab -->
+    <div id="chartsTab" class="tab-content">
+        <div class="charts-section">
+            <div id="chartMethodology" class="info-card"></div>
+            <div class="chart-card full-width">
+                <h3>Equity Curve</h3>
+                <div id="equityChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>Drawdown</h3>
+                <div id="drawdownChart" class="chart-container"></div>
+                <div id="drawdownStatsTable" class="stats-table-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>Monthly Performance</h3>
+                <div id="monthlyChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>Trade Distribution</h3>
+                <div id="distributionChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>Trade Duration Distribution</h3>
+                <div id="durationChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>Entry Signals Distribution</h3>
+                <div id="entryPieChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>Exit Reasons Distribution</h3>
+                <div id="exitPieChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>Entry/Exit Signal Flow</h3>
+                <div id="entryExitStackedChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>Total Profit by Entry Signal</h3>
+                <div id="entryProfitabilityChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>Total Profit by Exit Reason</h3>
+                <div id="exitProfitabilityChart" class="chart-container"></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>Pair Performance</h3>
+                <div id="pairComparisonChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Trades Tab -->
+    <div id="tradesTab" class="tab-content">
+        <div class="tables-section">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('tradesList')">Trades</button>
+                <button class="tab-btn" onclick="switchTab('pairsList')">Pair Performance</button>
+            </div>
+
+            <div id="tradesListTab" class="tab-content active">
+                <div class="table-wrapper">
+                    <table id="tradesTable">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th data-field="pair">Pair</th>
+                                <th data-field="open_date">Open Date</th>
+                                <th data-field="close_date">Close Date</th>
+                                <th data-field="is_short">Direction</th>
+                                <th data-field="open_rate">Open Rate</th>
+                                <th data-field="close_rate">Close Rate</th>
+                                <th data-field="profit_ratio">Profit %</th>
+                                <th data-field="profit_abs">Profit Abs</th>
+                                <th data-field="trade_duration">Duration</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tradesBody">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="tradesPagination"></div>
+            </div>
+
+            <div id="pairsListTab" class="tab-content">
+                <div class="table-wrapper">
+                    <table id="pairsTable">
+                        <thead>
+                            <tr>
+                                <th>Pair</th>
+                                <th>Trades</th>
+                                <th>Win Rate</th>
+                                <th id="pairTotal">Total Profit</th>
+                                <th id="pairMean">Avg Profit</th>
+                                <th>Avg Profit %</th>
+                                <th>Avg Duration</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pairsBody">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Deterministic Regime and Stress Analysis Tab -->
+    <div id="regimeStressTab" class="tab-content">
+        <div class="section-header"><div>
+            <h2>Regime &amp; Stress Analysis</h2>
+            <p class="text-secondary">How the stored trades behaved across BTC market conditions, activity periods, higher costs, and profit-concentration shocks.</p>
+        </div></div>
+        <section id="periodPerformance" aria-labelledby="periodPerformanceHeading">
+            <div class="section-header">
+                <h3 id="periodPerformanceHeading">Performance by period</h3>
+                <a href="#regimeStressDiagnostics">Skip to regime and stress diagnostics</a>
+            </div>
+            <div class="period-performance-controls">
+                <details id="periodPairPicker" hidden>
+                    <summary>Traded pairs</summary>
+                    <div id="periodPairs" class="pairs-content"></div>
+                    <button type="button" id="applyPeriodPairs" class="btn-secondary">Apply pairs</button>
+                </details>
+                <a class="btn-secondary" id="periodMarkdown" href="{{ url_for('api_export_result_markdown', result_id=result_id) }}">Export to Markdown</a>
+            </div>
+            <p id="periodStatus" role="status"></p>
+            {% for group, label in [('years', 'Calendar years'), ('bull_markets', 'Bitcoin bull markets'), ('bear_markets', 'Bitcoin bear markets'), ('halvings', 'Bitcoin halving cycles')] %}
+            <section class="period-performance-group" data-period-group="{{ group }}" aria-labelledby="periodTitle-{{ group }}">
+                <h4 id="periodTitle-{{ group }}">{{ label }}</h4>
+                <div class="period-chart-grid"></div>
+                <div class="table-container"><table class="overview-table">
+                    <thead></thead><tbody></tbody>
+                </table></div>
+            </section>
+            {% endfor %}
+            <p id="periodMethod" class="text-muted"></p>
+        </section>
+        <h3 id="regimeStressDiagnostics">Regime and stress diagnostics</h3>
+        <div id="regimeStressStatus" class="info-card"><div class="loading-text">Open this tab to load the analysis.</div></div>
+        <div id="regimeStressSummary" class="activity-summary"></div>
+        <div class="analysis-chart-grid">
+            <div class="chart-card"><h3>Performance by BTC Regime</h3><div id="regimePerformanceChart" class="chart-container"></div></div>
+            <div class="chart-card"><h3>Incremental Cost Stress</h3><div id="costStressChart" class="chart-container"></div></div>
+        </div>
+        <div class="perf-section"><h3>Regime Performance</h3><div class="table-wrapper">
+            <table id="regimePerformanceTable" class="stats-table"><thead><tr><th>Dimension</th><th>Regime</th><th>Trades</th><th>Win rate</th><th>Total profit</th><th>Expectancy</th><th>Profit factor</th></tr></thead><tbody></tbody></table>
+        </div></div>
+        <div class="perf-section"><h3>Trading Activity in BTC Regimes</h3>
+            <p class="text-secondary">The same robust busy/quiet windows used by Trading Activity, enriched here with the dominant BTC trend when trades opened.</p>
+            <div class="table-wrapper"><table id="activityRegimeTable" class="stats-table"><thead><tr><th>Period</th><th>Activity class</th><th>Trades</th><th>Expectancy</th><th>Dominant BTC trend</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="perf-section"><h3>Profit Dependency Stress</h3><div class="table-wrapper">
+            <table id="dependencyStressTable" class="stats-table"><thead><tr><th>Scenario</th><th>Removed trades</th><th>Remaining profit</th><th>Profit retained</th></tr></thead><tbody></tbody></table>
+        </div></div>
+        <div id="regimeMethodology" class="info-card"></div>
+    </div>
+
+    <!-- Deterministic BTC Benchmark Tab -->
+    <div id="btcBenchmarkTab" class="tab-content">
+        <div class="section-header"><div>
+            <h2>BTC Comparison</h2>
+            <p class="text-secondary">Compare realized strategy growth with passive BTC buy-and-hold over exactly the overlapping test period.</p>
+        </div></div>
+        <div id="btcBenchmarkStatus" class="info-card"><div class="loading-text">Open this tab to load the comparison.</div></div>
+        <div id="btcBenchmarkSummary" class="activity-summary"></div>
+        <div class="chart-card full-width"><h3>Normalized Growth: Strategy vs BTC vs Cash</h3><div id="btcGrowthChart" class="chart-container benchmark-chart"></div></div>
+        <div class="analysis-chart-grid">
+            <div class="chart-card"><h3>Drawdown Comparison</h3><div id="btcDrawdownChart" class="chart-container"></div></div>
+            <div class="chart-card"><h3>Relative Wealth and 90-Day Excess Return</h3><div id="btcRelativeChart" class="chart-container"></div></div>
+        </div>
+        <div class="perf-section"><h3>Comparison Metrics</h3><div class="table-wrapper">
+            <table id="btcMetricsTable" class="stats-table"><thead><tr><th>Metric</th><th>Strategy</th><th>BTC</th></tr></thead><tbody></tbody></table>
+        </div></div>
+        <div class="perf-section"><h3>Monthly Returns</h3><div class="table-wrapper compact-scroll-table">
+            <table id="btcMonthlyTable" class="stats-table"><thead><tr><th>Month</th><th>Strategy</th><th>BTC</th><th>Excess</th></tr></thead><tbody></tbody></table>
+        </div></div>
+        <div id="btcBenchmarkMethodology" class="info-card"></div>
+    </div>
+
+    <!-- AI Analysis Tab -->
+    <div id="aiTab" class="tab-content">
+        <div class="ai-analysis-container">
+            <!-- Initial State - Run Analysis Button -->
+            <div id="aiInitial" class="analysis-initial">
+                <div class="analysis-info">
+                    <h3>🤖 AI Expert Analysis</h3>
+
+                    <div id="storedAIAnalysisPanel" class="stored-ai-analysis-panel" style="display: none;">
+                        <span class="stored-analysis-badge">Available in database · Free to load</span>
+                        <h4>Existing AI analysis found</h4>
+                        <p id="storedAIAnalysisSummary" class="section-description"></p>
+                        <button type="button" id="loadStoredAIAnalysisButton"
+                            class="btn-load-stored-analysis" onclick="fetchStoredAIAnalysis()">
+                            Load Stored AI Analysis — Free
+                        </button>
+                        <p id="storedAIAnalysisStatus" class="section-description" role="status"></p>
+                    </div>
+
+                    <p>Get evidence-cited, advisory interpretation of this stored backtest.</p>
+                    <p><strong>Backtest evidence only:</strong> this cannot establish future or live performance.</p>
+
+                    <div class="analysis-features">
+                        <div class="feature-item">✅ Strategy-family classification</div>
+                        <div class="feature-item">✅ Performance and risk interpretation</div>
+                        <div class="feature-item">✅ Strengths, weaknesses, and red flags</div>
+                        <div class="feature-item">✅ Actionable recommendations</div>
+                        <div class="feature-item">✅ Robustness validation interpretation</div>
+                        <div class="feature-item">✅ Interactive Q&A chat</div>
+                    </div>
+
+                    <div id="aiCostControlSummary" class="ai-cost-control-summary" role="status">
+                        Loading configured model and spending limits...
+                    </div>
+                    <label class="ai-acknowledgement ai-main-acknowledgement">
+                        <input type="checkbox" id="defaultAIAcknowledgement" />
+                        I understand that evidence is sent to the configured provider, may incur cost, and cancellation cannot refund tokens already processed.
+                    </label>
+                    <button id="runAIAnalysisButton" onclick="runDefaultAIAnalysis()" class="btn-run-analysis">
+                        Run AI Analysis
+                    </button>
+                    <p id="aiReadinessMessage" class="section-description" role="status"></p>
+
+                    <details class="ai-initial-model-choice">
+                        <summary>Run with one exact model instead</summary>
+                        <div class="ai-redo-controls">
+                            <label for="initialAIModel"><strong>Exact model</strong></label>
+                            <input type="text" id="initialAIModel" list="initialAIModelOptions"
+                                placeholder="provider/model" autocomplete="off" />
+                            <datalist id="initialAIModelOptions"></datalist>
+                            <small id="initialAIProviderNote" class="section-description"></small>
+                            <label class="ai-acknowledgement">
+                                <input type="checkbox" id="initialAIAcknowledgement" />
+                                I understand that metrics, derived rules and any enabled code excerpts go to the configured provider and fallback models and that the selected model may incur cost.
+                            </label>
+                            <button type="button" class="btn-run-analysis" onclick="runInitialAIAnalysisWithModel()">
+                                Run With This Model
+                            </button>
+                            <p id="initialAIModelStatus" class="section-description" role="status"></p>
+                        </div>
+                    </details>
+
+                    <button type="button" onclick="toggleDebugPanel(event)" class="btn-toggle-debug">
+                        Show Debug Info
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div id="aiLoading" class="analysis-loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Analyzing strategy with AI expert system...</p>
+                <small>This may take 10-30 seconds</small>
+
+                <div class="loading-messages" id="loadingMessages">
+                    <div class="loading-message">Preparing backtest data...</div>
+                </div>
+                <button type="button" id="cancelAIAnalysisButton" class="btn-cancel-analysis"
+                    onclick="cancelAIAnalysis()">Cancel AI Analysis</button>
+                <p id="aiRequestStatus" class="section-description" role="status"></p>
+            </div>
+
+            <!-- Analysis Content (hidden initially) -->
+            <div id="aiContent" class="analysis-content" style="display: none;">
+                <div id="loadedStoredAnalysisNotice" class="stored-analysis-notice" style="display: none;"
+                    role="status"></div>
+                <div class="ai-redo-panel">
+                    <button type="button" id="showRedoAIButton" class="btn-run-analysis" onclick="showRedoAIControls()">
+                        Redo AI Analysis
+                    </button>
+                    <p class="section-description">The stored review is replaced only after the selected model returns a non-empty narrative.</p>
+                    <div id="redoAIControls" class="ai-redo-controls" style="display: none;">
+                        <label for="redoAIModel"><strong>Model for replacement analysis</strong></label>
+                        <input type="text" id="redoAIModel" list="redoAIModelOptions"
+                            placeholder="provider/model" autocomplete="off" />
+                        <datalist id="redoAIModelOptions"></datalist>
+                        <small id="redoAIProviderNote" class="section-description"></small>
+                        <label class="ai-acknowledgement">
+                            <input type="checkbox" id="redoAIAcknowledgement" />
+                            I understand that metrics, derived rules and any enabled code excerpts go to the configured provider and fallback models and that the selected model may incur cost.
+                        </label>
+                        <div class="ai-redo-actions">
+                            <button type="button" class="btn-run-analysis" onclick="redoAIAnalysis()">Generate Replacement</button>
+                            <button type="button" class="btn-toggle-debug" onclick="hideRedoAIControls()">Cancel</button>
+                        </div>
+                        <p id="redoAIStatus" class="section-description" role="status"></p>
+                    </div>
+                </div>
+
+                <div id="aiNarrativeSection" class="blog-post-section">
+                    <h3>AI Strategy Review</h3>
+                    <p class="section-description">A blog-ready advisory interpretation of the deterministic evidence. Scores, charts, and validation gates remain authoritative.</p>
+                    <article id="aiNarrativeContent" class="ai-narrative-content"></article>
+                    <div class="blog-actions">
+                        <button type="button" onclick="copyAIReview(event)" class="btn-copy-blog">📋 Copy Full Review</button>
+                    </div>
+                </div>
+
+                <div id="narrativeVerificationCard" class="narrative-verification-card" style="display: none;">
+                    <h3>Narrative Verification</h3>
+                    <p id="narrativeVerificationSummary"></p>
+                    <ul id="narrativeVerificationWarnings"></ul>
+                    <p class="section-description">These are local, non-blocking checks. The stored AI review is not rewritten, and the deterministic report remains authoritative.</p>
+                </div>
+
+                <div class="legacy-structured-analysis" hidden>
+                <div id="analysisWarningsCard" class="analysis-warning-card" style="display: none;">
+                    <h3>Partial AI Response</h3>
+                    <p>The provider omitted or malformed some optional sections. StratScorer discarded unsafe text and preserved the validated sections below.</p>
+                    <p class="section-description">This validation can occur with free or paid models. It describes this response, not the model's price tier.</p>
+                    <ul id="analysisWarningsList"></ul>
+                </div>
+
+                <!-- Overall Verdict Card -->
+                <div class="verdict-card">
+                    <h3>Overall Assessment</h3>
+                    <div class="verdict-text" id="verdictText"></div>
+                    <div class="verdict-scores">
+                        <div class="score-item">
+                            <span class="score-label">Deterministic StratScorer Score</span>
+                            <span class="score-value" id="perfScore">-</span>
+                        </div>
+                        <div class="score-item">
+                            <span class="score-label">Risk Rating</span>
+                            <span class="risk-badge" id="riskRating">-</span>
+                        </div>
+                        <div class="score-item">
+                            <span class="score-label">Tradability</span>
+                            <div class="tradability-text" id="tradability">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="verdict-card" id="strategyClassificationCard">
+                    <h3>Strategy Family</h3>
+                    <p><strong id="strategyFamily">Unclassified</strong> <span id="familyConfidence"></span></p>
+                    <p id="strategySubfamily"></p>
+                    <p id="familyRationale"></p>
+                    <ul id="familyEvidence"></ul>
+                </div>
+                </div>
+
+                <div class="legacy-structured-analysis" hidden>
+                <div class="verdict-card" id="tradingActivityAssessmentCard">
+                    <h3>Trading Cadence &amp; Activity</h3>
+                    <p class="section-description">AI interpretation of deterministic activity windows and, when available, local OHLCV market regimes.</p>
+                    <div id="tradingActivityAssessment">No activity assessment was produced.</div>
+                </div>
+
+                <!-- Strengths & Weaknesses Grid -->
+                <div class="insights-grid">
+                    <div class="insight-column strengths-column">
+                        <h4>💪 Strengths</h4>
+                        <div id="strengthsList"></div>
+                    </div>
+                    <div class="insight-column weaknesses-column">
+                        <h4>⚠️ Weaknesses</h4>
+                        <div id="weaknessesList"></div>
+                    </div>
+                </div>
+
+                <!-- Recommendations Section -->
+                <div class="recommendations-section">
+                    <h3>🎯 Recommendations</h3>
+                    <div id="recommendationsList"></div>
+                </div>
+
+                <!-- Key Metrics Analysis -->
+                <div class="metrics-analysis">
+                    <h3>📊 Key Metrics Deep Dive</h3>
+                    <div id="metricsAnalysis"></div>
+                </div>
+
+                <!-- Trading Implications -->
+                <div class="trading-implications">
+                    <h3>📈 Live Trading Considerations</h3>
+                    <div class="implications-grid">
+                        <div class="implication-item">
+                            <strong>Optimal Conditions:</strong>
+                            <p id="optimalConditions">-</p>
+                        </div>
+                        <div class="implication-item">
+                            <strong>Risk Factors:</strong>
+                            <ul id="riskFactorsList"></ul>
+                        </div>
+                        <div class="implication-item">
+                            <strong>Position Sizing:</strong>
+                            <p id="positionSizing">-</p>
+                        </div>
+                        <div class="implication-item">
+                            <strong>Monitoring:</strong>
+                            <p id="monitoring">-</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Robustness Insights Section -->
+                <div id="robustnessSection" class="robustness-insights" style="display: none;">
+                    <h3>🔬 Robustness Validation Analysis</h3>
+
+                    <div class="robustness-header">
+                        <div class="robustness-rating-card">
+                            <span class="score-label">Consistency Rating</span>
+                            <span class="consistency-badge" id="consistencyRating">-</span>
+                        </div>
+                    </div>
+
+                    <div class="robustness-tests">
+                        <!-- Time Slicing Test -->
+                        <div class="robustness-test-card">
+                            <h5>📅 Time-Slicing Test</h5>
+                            <p id="timeSlicingInterpretation" class="test-interpretation">-</p>
+                        </div>
+
+                        <!-- Monte Carlo Test -->
+                        <div class="robustness-test-card">
+                            <h5>🎲 Monte Carlo Simulation</h5>
+                            <p id="monteCarloInterpretation" class="test-interpretation">-</p>
+                        </div>
+
+                        <!-- Rolling Returns Test -->
+                        <div class="robustness-test-card">
+                            <h5>📈 Rolling Returns Analysis</h5>
+                            <p id="rollingReturnsInterpretation" class="test-interpretation">-</p>
+                        </div>
+                    </div>
+
+                    <!-- Red Flags -->
+                    <div id="robustnessRedFlags" class="robustness-red-flags" style="display: none;">
+                        <h5>🚨 Robustness Red Flags</h5>
+                        <ul id="robustnessRedFlagsList"></ul>
+                    </div>
+
+                    <!-- Recommendations -->
+                    <div id="robustnessRecommendations" class="robustness-recommendations" style="display: none;">
+                        <h5>💡 Robustness Improvement Recommendations</h5>
+                        <ul id="robustnessRecommendationsList"></ul>
+                    </div>
+                </div>
+
+                </div>
+
+                <!-- Chat Interface -->
+                <div class="chat-interface">
+                    <h3>💬 Ask Questions About This Strategy</h3>
+                    <div id="chatHistory" class="chat-history"></div>
+                    <div class="chat-input-container">
+                        <input type="text" id="chatInput"
+                            placeholder="Ask about the strategy... (e.g., 'Why is the win rate so high?')"
+                            class="chat-input" />
+                        <button onclick="sendChatMessage()" class="btn-send-chat">Send</button>
+                    </div>
+                </div>
+
+                <!-- Metadata Footer -->
+                <div class="analysis-meta">
+                    <small>
+                        Analysis generated by <span id="modelUsed">-</span>
+                        | Provider: <span id="providerUsed">-</span>
+                        | Tokens: <span id="tokensUsed">-</span>
+                        | Cost: $<span id="costUsd">-</span>
+                        | <span id="generatedAt">-</span>
+                    </small>
+                </div>
+            </div>
+
+            <!-- Visible during a request; naturally follows the completed analysis afterwards. -->
+            <div id="aiTransactionPanel" class="ai-transaction-panel" style="display: none;">
+                <h3>AI Transaction</h3>
+                <p class="section-description">Messages and status visible to StratScorer. Provider-internal reasoning is not exposed.</p>
+                <ol id="aiTransactionEvents" class="transaction-events"></ol>
+                <details>
+                    <summary>System message sent</summary>
+                    <pre id="aiTransactionSystem" class="transaction-payload">Preparing...</pre>
+                </details>
+                <details>
+                    <summary>Evidence and strategy context sent</summary>
+                    <pre id="aiTransactionUser" class="transaction-payload">Preparing...</pre>
+                </details>
+                <details>
+                    <summary>Validated response received</summary>
+                    <pre id="aiTransactionResponse" class="transaction-payload">Waiting for response...</pre>
+                </details>
+            </div>
+
+            <!-- Error State -->
+            <div id="aiError" class="analysis-error" style="display: none;">
+                <p class="error-message"></p>
+                <button onclick="retryAnalysis()" class="btn-retry">Retry Analysis</button>
+            </div>
+
+            <!-- Kept outside state containers so errors can always reveal diagnostics. -->
+            <div id="debugPanel" class="debug-panel" style="display: none;">
+                <h4>Debug Information</h4>
+                <div class="debug-section">
+                    <h5>Active Grounded System Prompt</h5>
+                    <div class="debug-content" id="debugPrompt">Loading...</div>
+                </div>
+                <div class="debug-section">
+                    <h5>Request Data</h5>
+                    <pre class="debug-content" id="debugRequest">Will appear when analysis runs...</pre>
+                </div>
+                <div class="debug-section">
+                    <h5>Response Data</h5>
+                    <pre class="debug-content" id="debugResponse">Will appear after analysis completes...</pre>
+                </div>
+                <div class="debug-section">
+                    <h5>Error Log</h5>
+                    <pre class="debug-content error-log" id="debugError">No errors</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Personal Notes Tab -->
+    <div id="notesTab" class="tab-content">
+        <section class="notes-card" aria-labelledby="notesHeading">
+            <div class="notes-header">
+                <div>
+                    <h2 id="notesHeading">Personal Notes</h2>
+                    <p class="text-secondary">Markdown notes stored with this backtest result.</p>
+                </div>
+                <button type="button" id="editNoteButton" class="btn-primary" onclick="editPersonalNote()" disabled>
+                    Edit note
+                </button>
+            </div>
+
+            <p id="noteStatus" class="notes-status" role="status">Open this tab to load the note.</p>
+
+            <div id="noteReadMode" class="notes-read-mode">
+                <div id="noteRendered" class="markdown-body notes-rendered"></div>
+                <p id="noteEmptyState" class="notes-empty" hidden>No personal note has been added yet.</p>
+            </div>
+
+            <div id="noteEditMode" class="notes-edit-mode" hidden>
+                <div class="notes-toolbar" role="toolbar" aria-label="Markdown formatting">
+                    <span class="notes-toolbar-group" aria-label="Headings">
+                        <button type="button" onclick="formatNoteSelection('h1')" title="Heading 1" aria-label="Heading 1">H1</button>
+                        <button type="button" onclick="formatNoteSelection('h2')" title="Heading 2" aria-label="Heading 2">H2</button>
+                        <button type="button" onclick="formatNoteSelection('h3')" title="Heading 3" aria-label="Heading 3">H3</button>
+                    </span>
+                    <span class="notes-toolbar-separator" aria-hidden="true"></span>
+                    <span class="notes-toolbar-group" aria-label="Inline formatting">
+                        <button type="button" onclick="formatNoteSelection('bold')" title="Bold" aria-label="Bold"><strong>B</strong></button>
+                        <button type="button" onclick="formatNoteSelection('italic')" title="Italic" aria-label="Italic"><em>I</em></button>
+                        <button type="button" onclick="formatNoteSelection('strike')" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+                        <button type="button" onclick="formatNoteSelection('link')" title="Link" aria-label="Link">Link</button>
+                        <button type="button" onclick="formatNoteSelection('image')" title="Image" aria-label="Image">Image</button>
+                        <button type="button" onclick="formatNoteSelection('code')" title="Inline code" aria-label="Inline code">&lt;/&gt;</button>
+                    </span>
+                    <span class="notes-toolbar-separator" aria-hidden="true"></span>
+                    <span class="notes-toolbar-group" aria-label="Blocks and lists">
+                        <button type="button" onclick="formatNoteSelection('bullet')" title="Bulleted list" aria-label="Bulleted list">• List</button>
+                        <button type="button" onclick="formatNoteSelection('numbered')" title="Numbered list" aria-label="Numbered list">1. List</button>
+                        <button type="button" onclick="formatNoteSelection('task')" title="Task list" aria-label="Task list">☑ Task</button>
+                        <button type="button" onclick="formatNoteSelection('quote')" title="Quote" aria-label="Quote">❯ Quote</button>
+                        <button type="button" onclick="formatNoteSelection('codeblock')" title="Code block" aria-label="Code block">Code block</button>
+                    </span>
+                    <span class="notes-toolbar-separator" aria-hidden="true"></span>
+                    <span class="notes-toolbar-group" aria-label="Insert elements">
+                        <button type="button" onclick="formatNoteSelection('table')" title="Table" aria-label="Table">Table</button>
+                        <button type="button" onclick="formatNoteSelection('hr')" title="Horizontal rule" aria-label="Horizontal rule">―</button>
+                        <button type="button" onclick="formatNoteSelection('footnote')" title="Footnote" aria-label="Footnote">Footnote</button>
+                    </span>
+                </div>
+                <label for="noteEditor" class="sr-only">Personal note in Markdown</label>
+                <textarea id="noteEditor" class="notes-editor" maxlength="100000"
+                    placeholder="Write a personal note in Markdown..."></textarea>
+                <div class="notes-actions">
+                    <button type="button" id="saveNoteButton" class="btn-primary" onclick="savePersonalNote()">Save note</button>
+                    <button type="button" class="btn-secondary" onclick="cancelPersonalNoteEdit()">Cancel</button>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<!-- Hidden data for JS -->
+<input type="hidden" id="resultId" data-strategy="{{ strategy_name }}" value="{{ result_id }}">
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='score-preview.js', v=app_version) }}"></script>
+<script src="/static/lib/echarts.min.js"></script>
+<script src="{{ url_for('static', filename='report.js', v=app_version) }}"></script>
+<script src="{{ url_for('static', filename='period-performance.js', v=app_version) }}"></script>
+{% endblock %}

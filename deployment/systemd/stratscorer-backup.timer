@@ -1,0 +1,12 @@
+[Unit]
+Description=Run verified StratScorer backup daily
+Documentation=file:/opt/ss26/deployment/README.md
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=stratscorer-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "stratscorer": {
+      "type": "http",
+      "url": "http://SERVER_IP:5000/mcp"
+    }
+  }
+}

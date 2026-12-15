@@ -1,0 +1,24 @@
+"""Manuals available through the web UI and the source distribution."""
+
+PUBLIC_GUIDES = frozenset({
+    "01_INSTALLATION.md",
+    "02_UPDATING.md",
+    "03_ARCHITECTURE.md",
+    "04_CONFIGURATION.md",
+    "05_USING_STRATSCORER.md",
+    "06_RESULTS_AND_INDICATORS.md",
+    "07_CHARTS_AND_ROBUSTNESS.md",
+    "08_SCORING_V2.md",
+    "09_AI_ANALYSIS.md",
+    "10_STRATEGY_ANALYSIS.md",
+    "11_ADMINISTRATION.md",
+    "12_BACKUP_AND_RESTORE.md",
+    "13_OPERATIONS_AND_TROUBLESHOOTING.md",
+    "14_RESEARCH_EVIDENCE_AND_RANKINGS.md",
+    "15_TRADING_ACTIVITY.md",
+    "16_OPENROUTER_SETUP_AND_TESTING.md",
+    "17_AI_QUALITY_EVALUATION.md",
+    "18_REGIME_STRESS_AND_BTC_COMPARISON.md",
+    "19_MCP_SERVER.md",
+    "START_HERE.md",
+})

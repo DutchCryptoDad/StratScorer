@@ -1,0 +1,17 @@
+[Unit]
+Description=Create and verify a StratScorer recovery backup
+Documentation=file:/opt/ss26/deployment/README.md
+ConditionPathExists=/opt/ss26/data/stratscorer.db
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+EnvironmentFile=-/opt/ss26/deployment/config/backup-environment
+ExecStart=/opt/ss26/deployment/backup.sh create
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+PrivateTmp=yes
+ProtectHome=read-only
+NoNewPrivileges=yes

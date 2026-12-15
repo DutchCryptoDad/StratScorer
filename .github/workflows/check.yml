@@ -1,0 +1,57 @@
+name: Source checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '40 5 * * 1'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Scan tracked source for credentials
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --max-time 120 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o scan.tgz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scan.tgz' | sha256sum -c -
+          tar xzf scan.tgz gitleaks
+          ./gitleaks dir --redact --no-banner "$GITHUB_WORKSPACE"
+      - name: Verify dependency notices and advisories
+        run: |
+          python -IB tests/test_license.py
+          python -I deployment/check_dependencies.py charts
+          python -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/python" -m pip install pip-audit==2.10.1
+          for lock in requirements.txt requirements-test.txt requirements-mcp.txt; do
+            "$RUNNER_TEMP/audit/bin/pip-audit" --strict --disable-pip --require-hashes -r "$lock"
+          done
+      - name: Install clean environments and check licenses
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y redis-server sqlite3 openssl
+          node --version
+          for target in web test mcp; do
+            env_dir="$RUNNER_TEMP/$target"
+            lock="requirements-$target.txt"
+            if [[ "$target" == web ]]; then lock=requirements.txt; fi
+            python -m venv "$env_dir"
+            "$env_dir/bin/python" -m pip install --only-binary=:all: --require-hashes -r "$lock"
+            "$env_dir/bin/python" -m pip check
+            "$env_dir/bin/python" -I deployment/check_dependencies.py "$target"
+          done
+      - name: Migrate a temporary database and run the test suite
+        run: |
+          export STRATSCORER_DB_DIR="$(mktemp -d)" REDIS_PORT=16382 MCP_WEB=0
+          export MCP_PYTHON="$RUNNER_TEMP/mcp/bin/python"
+          "$RUNNER_TEMP/web/bin/python" -m migrations.run_migrations
+          "$RUNNER_TEMP/web/bin/python" -m migrations.run_migrations --check
+          "$RUNNER_TEMP/test/bin/python" -m pytest -q -rs tests/

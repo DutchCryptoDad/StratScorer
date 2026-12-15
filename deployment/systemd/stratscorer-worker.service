@@ -1,0 +1,56 @@
+[Unit]
+Description=StratScorer RQ Worker
+Documentation=https://python-rq.org/
+After=network.target stratscorer-redis.service
+Requires=stratscorer-redis.service
+BindsTo=stratscorer-redis.service
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=stratscorer
+Group=stratscorer
+WorkingDirectory=/opt/ss26
+Environment="PATH=/opt/ss26/.venv/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="PYTHONUNBUFFERED=1"
+Environment="MPLCONFIGDIR=/opt/ss26/data/matplotlib"
+EnvironmentFile=/opt/ss26/deployment/config/environment
+EnvironmentFile=-/opt/ss26/deployment/config/runtime.env
+
+ExecStartPre=/opt/ss26/.venv/bin/python -m migrations.run_migrations --database /opt/ss26/data/stratscorer.db --check
+ExecStart=/opt/ss26/.venv/bin/rq worker backtests \
+    --url redis://${REDIS_HOST}:${REDIS_PORT}/${REDIS_DB} \
+    --verbose \
+    --worker-ttl 3600 \
+    --job-monitoring-interval 30
+
+Restart=always
+RestartSec=10s
+OOMPolicy=continue
+
+# Graceful shutdown
+TimeoutStopSec=120s
+KillMode=mixed
+KillSignal=SIGTERM
+
+# Security
+PrivateTmp=yes
+ProtectSystem=strict
+# Freqtrade venvs created by uv can symlink their Python interpreter into
+# ~/.local/share/uv. Keep home read-only so the worker can execute that runtime
+# without granting write access.
+ProtectHome=read-only
+ReadWritePaths=/opt/ss26/data /opt/ss26/logs /opt/ss26/trade_data_jsons /opt/ss26/strategy_and_config_files -/opt/user_data
+NoNewPrivileges=true
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=stratscorer-worker
+
+# Watchdog disabled - backtests can take hours to complete
+# WatchdogSec=300s
+
+[Install]
+WantedBy=multi-user.target

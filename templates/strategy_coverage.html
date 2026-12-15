@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Strategy Coverage · StratScorer2026{% endblock %}
+
+{% block content %}
+<div class="run-backtest-container">
+    <div class="workspace-heading"><div><p class="eyebrow">Backtests</p><h2>Strategy coverage</h2><p class="subtitle">Find tested, untested, failed, active, and missing strategies without loading the complete history.</p></div><button type="button" id="refreshCoverageButton" class="btn-secondary">Refresh</button></div>
+    {% include "_backtests_nav.html" %}
+    <section class="strategy-coverage-section coverage-page" aria-labelledby="coverageTableHeading">
+        <div id="coverageSummary" class="coverage-summary" aria-live="polite"><div class="coverage-card loading">Loading coverage…</div></div>
+        <div class="data-toolbar">
+            <label for="coverageSearch"><span>Search</span><input type="search" id="coverageSearch" class="form-control" placeholder="Strategy or filename"></label>
+            <label for="coverageStatus"><span>Status</span><select id="coverageStatus" class="form-control"><option value="all">All statuses</option><option value="succeeded">Succeeded</option><option value="in_progress">In progress</option><option value="failed">Failed</option><option value="not_tested">Not tested</option><option value="missing">Missing file</option></select></label>
+        </div>
+        <h3 id="coverageTableHeading" class="visually-hidden">Coverage results</h3>
+        <div class="table-container"><table id="coverageTable"><thead><tr>
+            <th><button type="button" class="table-sort" data-sort="name">Strategy <span class="sort-indicator"></span></button></th>
+            <th><button type="button" class="table-sort" data-sort="filename">File <span class="sort-indicator"></span></button></th>
+            <th><button type="button" class="table-sort" data-sort="status">Status <span class="sort-indicator"></span></button></th>
+            <th><button type="button" class="table-sort" data-sort="total_backtests">Backtests <span class="sort-indicator"></span></button></th>
+            <th><button type="button" class="table-sort" data-sort="failed_jobs">Failures <span class="sort-indicator"></span></button></th>
+            <th><button type="button" class="table-sort" data-sort="pending_jobs">Pending <span class="sort-indicator"></span></button></th>
+            <th><button type="button" class="table-sort" data-sort="last_tested">Last tested <span class="sort-indicator"></span></button></th><th>Actions</th>
+        </tr></thead><tbody id="coverageBody"><tr><td colspan="8" class="loading">Loading coverage…</td></tr></tbody></table></div>
+        <div class="pagination-bar" id="coveragePagination"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='backtests-common.js') }}"></script>
+<script src="{{ url_for('static', filename='strategy-coverage.js') }}"></script>
+{% endblock %}

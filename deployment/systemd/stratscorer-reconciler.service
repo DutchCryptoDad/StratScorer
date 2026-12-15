@@ -1,0 +1,20 @@
+[Unit]
+Description=StratScorer orphaned backtest reconciler
+After=stratscorer-redis.service
+Requires=stratscorer-redis.service
+
+[Service]
+Type=oneshot
+User=stratscorer
+Group=stratscorer
+WorkingDirectory=/opt/ss26
+Environment="PATH=/opt/ss26/.venv/bin:/usr/local/bin:/usr/bin:/bin"
+EnvironmentFile=/opt/ss26/deployment/config/environment
+EnvironmentFile=-/opt/ss26/deployment/config/runtime.env
+ExecStart=/opt/ss26/.venv/bin/python /opt/ss26/resource_safety_reconciler.py
+NoNewPrivileges=true
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/opt/ss26/data /opt/ss26/logs
+

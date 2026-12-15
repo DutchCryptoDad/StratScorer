@@ -1,0 +1,11 @@
+[Unit]
+Description=Reconcile orphaned StratScorer backtests every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+Persistent=true
+Unit=stratscorer-reconciler.service
+
+[Install]
+WantedBy=timers.target

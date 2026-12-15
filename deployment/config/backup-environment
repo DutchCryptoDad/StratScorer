@@ -1,0 +1,8 @@
+# StratScorer scheduled-backup settings.
+# Verify a mounted off-host destination before enabling the timer.
+
+STRATSCORER_BACKUP_DIR=/opt/ss26/backups
+STRATSCORER_BACKUP_REPLICATE_TO=
+STRATSCORER_BACKUP_RETENTION_DAYS=30
+STRATSCORER_BACKUP_GPG_RECIPIENT=
+STRATSCORER_BACKUP_ALERT_COMMAND=

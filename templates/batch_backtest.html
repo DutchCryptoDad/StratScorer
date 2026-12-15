@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Batch status" if batch_id else "Run Backtest" }} · StratScorer2026{% endblock %}
+
+{% block content %}
+<div class="run-backtest-container">
+    <div class="workspace-heading workspace-intro">
+        <h2>{{ "Batch backtest" if batch_id else "Run Backtest" }}</h2>
+        <p>{{ "Track progress and inspect individual jobs." if batch_id else "Select strategies and timeframes to run a single backtest or a batch." }}</p>
+    </div>
+    {% include "_backtests_nav.html" %}
+
+    {% if batch_id %}
+    <section id="batchStatusSection" class="status-section" aria-labelledby="batchStatusHeading">
+        <div class="section-header"><h3 id="batchStatusHeading">Batch status</h3><a href="{{ url_for('run_backtest_page') }}" class="btn-secondary">Run another backtest</a></div>
+        <div id="batchStatusContent" class="status-content" aria-live="polite"><p class="loading">Loading batch…</p></div>
+        <div class="logs-section">
+            <h4 id="batchLogsTitle">Batch logs</h4>
+            <button id="showBatchLogs" type="button" class="btn-secondary">Show batch logs</button>
+            <div id="batchLogsContainer" class="logs-container"><pre id="batchLogsContent"></pre></div>
+        </div>
+    </section>
+    {% else %}
+    <section class="batch-section backtest-selector" aria-labelledby="batchStrategiesHeading">
+        <div class="section-header">
+            <div><h3 id="batchStrategiesHeading">Select strategies</h3><p class="text-muted">Selections remain active while you search and move between pages.</p></div>
+            <div class="section-actions">
+                <input type="file" id="batchStrategyFiles" accept=".py" multiple hidden>
+                <button type="button" id="uploadBatchButton" class="btn-secondary">Upload files</button>
+                <button type="button" id="selectUploadedButton" class="btn-secondary">Select uploaded</button>
+                <button type="button" id="selectNotTestedButton" class="btn-secondary">Select not tested</button>
+                <button type="button" id="clearBatchButton" class="btn-secondary">Clear</button>
+            </div>
+        </div>
+        <div id="batchUploadSummary" class="batch-upload-summary text-muted" role="status" aria-live="polite"></div>
+        <div class="table-container" id="batchUploadResultsWrap" hidden>
+            <table><thead><tr><th>File</th><th>Strategy</th><th>Status</th><th>Message</th></tr></thead><tbody id="batchUploadResults"></tbody></table>
+        </div>
+
+        <fieldset class="timeframe-fieldset compact-fieldset">
+            <legend>Timeframes</legend>
+            <div class="timeframe-checkboxes">
+                {% for tf in timeframes %}<label class="checkbox-label"><input type="checkbox" name="timeframe" value="{{ tf }}" checked> {{ tf }}</label>{% endfor %}
+            </div>
+            <div class="checkbox-actions">
+                <button type="button" class="link-button" data-timeframes="all">Select all</button>
+                <span aria-hidden="true">·</span>
+                <button type="button" class="link-button" data-timeframes="none">Deselect all</button>
+            </div>
+        </fieldset>
+
+        <div class="data-toolbar">
+            <label class="search-control" for="batchStrategySearch"><span>Search</span><input type="search" id="batchStrategySearch" class="form-control" placeholder="Strategy or filename"></label>
+            <label for="batchStatusFilter"><span>Status</span><select id="batchStatusFilter" class="form-control">
+                <option value="all">All statuses</option><option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="in_progress">In progress</option><option value="not_tested">Not tested</option><option value="missing">Missing file</option>
+            </select></label>
+            <label id="batchModeControl" for="batchMode" hidden><span>Existing results</span><select id="batchMode" class="form-control"><option value="add">Add results</option><option value="skip_existing">Skip already tested</option></select></label>
+            <p class="form-help">Lower timeframes over long date ranges can take substantially longer.</p>
+        </div>
+
+        <div class="table-container">
+            <table id="batchStrategiesTable"><thead><tr><th class="select-col"><input type="checkbox" id="selectAllBatchStrategies" aria-label="Select current page"></th><th>Strategy</th><th>File</th><th>Status</th><th>Backtests</th><th>Failures</th></tr></thead><tbody id="batchStrategiesBody"><tr><td colspan="6" class="loading">Loading strategies…</td></tr></tbody></table>
+        </div>
+        <div class="pagination-bar" id="batchPagination"></div>
+        <dialog id="existingBacktests" aria-labelledby="existingTitle" aria-describedby="existingSummary existingWarning">
+            <h3 id="existingTitle">This strategy has previous backtests</h3>
+            <p id="existingSummary"></p>
+            <p><strong>Add</strong> keeps all previous results and saves the new run alongside them.</p>
+            <p id="existingWarning"><strong>Update</strong> removes all previous results for this strategy across <strong>all date ranges and timeframes</strong>, including unselected ones, only after every requested backtest succeeds.</p>
+            <form method="dialog">
+                <button class="btn btn-secondary" value="cancel" autofocus>Cancel</button>
+                <button class="btn btn-primary" value="add">Add</button>
+                <button class="btn btn-danger" value="overwrite">Update</button>
+            </form>
+        </dialog>
+        <p id="backtestSubmissionStatus" class="form-help" role="status" hidden></p>
+        <div class="sticky-action-bar"><span id="batchSelectionSummary" class="text-muted">0 selected</span><button type="button" id="startBatchButton" class="btn btn-primary" disabled>Run backtest</button></div>
+    </section>
+    <aside class="context-card" aria-labelledby="contextHeading">
+        <h3 id="contextHeading">Execution context</h3>
+        <dl class="context-list">
+            <div><dt>Exchange data</dt><dd>{{ run_context.exchange }}</dd></div>
+            <div><dt>Timerange</dt><dd><code>{{ run_context.timerange }}</code></dd></div>
+            <div><dt>Configured timeframes</dt><dd>{{ run_context.timeframes|join(', ') }}</dd></div>
+            {% for pair_set in run_context.pair_sets %}
+            <div>
+                <dt>{{ pair_set.label }} pairs</dt>
+                <dd>
+                    {% if not pair_set.available %}
+                    <span class="text-muted">Pair list unavailable</span>
+                    {% elif pair_set.pairs %}
+                    <details class="context-pairs">
+                        <summary>{{ pair_set.pairs|length }} configured pair{% if pair_set.pairs|length != 1 %}s{% endif %}</summary>
+                        <div class="pairs-content">
+                            {% for pair in pair_set.pairs %}
+                            <span class="pair-badge">{{ pair }}</span>
+                            {% endfor %}
+                        </div>
+                    </details>
+                    {% else %}
+                    <span class="text-muted">No pairs configured</span>
+                    {% endif %}
+                </dd>
+            </div>
+            {% endfor %}
+        </dl>
+        <p class="form-help">The selected strategy determines whether the spot or futures pair list is used at queue admission.</p>
+    </aside>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.BacktestsPage = {{ {"batchId": batch_id, "preselectedStrategy": preselected_strategy}|tojson }};</script>
+<script src="{{ url_for('static', filename='backtests-common.js') }}"></script>
+<script src="{{ url_for('static', filename='backtest-batch.js', v=app_version) }}"></script>
+{% endblock %}

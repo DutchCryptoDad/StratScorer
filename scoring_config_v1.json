@@ -1,0 +1,110 @@
+{
+  "version": "v1.0",
+  "name": "Composite Strategy Score",
+  "description": "Fixed-anchor multi-metric scoring for trading strategies. Metrics are normalized to 0–100 using predefined anchors, aggregated with weights, and filtered by deal-breakers. Designed for stable comparisons over time.",
+  "deal_breakers": {
+    "min_total_trades": 30,
+    "min_profit_factor": 1.0,
+    "max_drawdown": 0.50
+  },
+  "transforms": {
+    "profit_factor": "ln"
+  },
+  "anchors": {
+    "sharpe": {
+      "L": -0.5,
+      "U": 3.0,
+      "inverse": false
+    },
+    "sortino": {
+      "L": 0.0,
+      "U": 4.0,
+      "inverse": false
+    },
+    "calmar": {
+      "L": 0.0,
+      "U": 3.0,
+      "inverse": false
+    },
+    "profit_factor_ln": {
+      "L": 0.0,
+      "U": 0.9162907319,
+      "inverse": false
+    },
+    "expectancy_r": {
+      "L": 0.0,
+      "U": 0.5,
+      "inverse": false
+    },
+    "cagr": {
+      "L": 0.0,
+      "U": 0.75,
+      "inverse": false
+    },
+    "win_rate": {
+      "L": 0.25,
+      "U": 0.70,
+      "inverse": false
+    },
+    "sqn": {
+      "L": 1.0,
+      "U": 5.0,
+      "inverse": false
+    },
+    "max_drawdown": {
+      "L": 0.05,
+      "U": 0.50,
+      "inverse": true
+    },
+    "total_trades": {
+        "min": 30,
+        "max": 300,
+        "method": "log_scale"
+    }
+  },
+  "weights": {
+    "components": {
+      "risk_adjusted_returns": 0.35,
+      "profitability": 0.25,
+      "consistency": 0.20,
+      "risk_management": 0.15,
+      "sample_size": 0.05
+    },
+    "subweights": {
+      "risk_adjusted_returns": {
+        "sharpe": 0.40,
+        "sortino": 0.35,
+        "calmar": 0.25
+      },
+      "profitability": {
+        "profit_factor_ln": 0.40,
+        "expectancy_r": 0.30,
+        "cagr": 0.30
+      },
+      "consistency": {
+        "sqn": 0.45,
+        "win_rate": 0.55
+      },
+      "risk_management": {
+        "max_drawdown": 1.0
+      }
+    }
+  },
+  "grades": {
+    "thresholds": [
+      { "min_score": 90, "grade": "A+", "label": "Exceptional", "recommendation": "STRONG BUY - Elite institutional quality" },
+      { "min_score": 85, "grade": "A", "label": "Excellent", "recommendation": "BUY - Professional-grade strategy" },
+      { "min_score": 80, "grade": "A-", "label": "Excellent", "recommendation": "BUY - Strong live trading candidate" },
+      { "min_score": 75, "grade": "B+", "label": "Very Good", "recommendation": "BUY - Solid performance, monitor closely" },
+      { "min_score": 70, "grade": "B", "label": "Very Good", "recommendation": "CONSIDER - Good with proper risk management" },
+      { "min_score": 65, "grade": "B-", "label": "Good", "recommendation": "CONSIDER - Acceptable, needs monitoring" },
+      { "min_score": 60, "grade": "C+", "label": "Good", "recommendation": "HOLD - Marginal, watch for deterioration" },
+      { "min_score": 55, "grade": "C", "label": "Average", "recommendation": "HOLD - Below target, optimize before live trading" },
+      { "min_score": 50, "grade": "C-", "label": "Average", "recommendation": "CAUTION - Needs significant improvement" },
+      { "min_score": 45, "grade": "D+", "label": "Below Average", "recommendation": "AVOID - Not recommended for live trading" },
+      { "min_score": 40, "grade": "D", "label": "Below Average", "recommendation": "AVOID - Poor risk/reward profile" },
+      { "min_score": 0, "grade": "F", "label": "Poor", "recommendation": "REJECT - Unacceptable performance" }
+    ],
+    "deal_breaker_grade": "F*"
+  }
+}

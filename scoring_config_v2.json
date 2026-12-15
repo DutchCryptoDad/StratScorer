@@ -1,0 +1,150 @@
+{
+  "anchors": {
+    "cagr": {
+      "L": 0.03306965,
+      "U": 0.78975718,
+      "inverse": false
+    },
+    "calmar": {
+      "L": 1.11073386,
+      "U": 99.61205223,
+      "inverse": false
+    },
+    "expectancy_r": {
+      "L": 0.00432692,
+      "U": 0.20394985,
+      "inverse": false
+    },
+    "max_drawdown": {
+      "L": 0.05268814,
+      "U": 0.41809519,
+      "inverse": true
+    },
+    "profit_factor_ln": {
+      "L": 0.08591575,
+      "U": 0.96195175,
+      "inverse": false
+    },
+    "sharpe": {
+      "L": 0.10578984,
+      "U": 3.41973079,
+      "inverse": false
+    },
+    "sortino": {
+      "L": 0.25128705,
+      "U": 8.38798347,
+      "inverse": false
+    },
+    "sqn": {
+      "L": 0.9117,
+      "U": 7.8665,
+      "inverse": false
+    },
+    "total_trades": {
+      "max": 3227,
+      "method": "log_scale",
+      "min": 100
+    },
+    "win_rate": {
+      "L": 0.22913482,
+      "U": 0.89583333,
+      "inverse": false
+    }
+  },
+  "calibration": {
+    "anchor_percentiles": [
+      10,
+      90
+    ],
+    "dataset": "calibration/scoring_v2_calibration.json",
+    "dataset_hash": "fd5dbc91636f94453f3ec73d2a070a1d859679df6002cdbe0c78e8935e1ca5fb",
+    "eligible_definition": "total_trades >= 30, profit_factor >= 1.0, max_drawdown_account <= 0.50"
+  },
+  "deal_breakers": {
+    "max_drawdown": 0.5,
+    "min_profit_factor": 1.0,
+    "min_total_trades": 30
+  },
+  "description": "Default research ranking calibrated on frozen StratScorer backtests. It is not evidence of live profitability.",
+  "grades": {
+    "deal_breaker_grade": "F*",
+    "thresholds": [
+      {
+        "grade": "A+",
+        "label": "Exceptional research result",
+        "min_score": 90,
+        "recommendation": "RESEARCH PRIORITY - require independent validation before deployment"
+      },
+      {
+        "grade": "A",
+        "label": "Strong research result",
+        "min_score": 80,
+        "recommendation": "RESEARCH CANDIDATE - advance to independent validation"
+      },
+      {
+        "grade": "B",
+        "label": "Promising research result",
+        "min_score": 70,
+        "recommendation": "RESEARCH CANDIDATE - investigate sensitivity and regime stability"
+      },
+      {
+        "grade": "C",
+        "label": "Mixed research result",
+        "min_score": 60,
+        "recommendation": "RESEARCH REVIEW - evidence is not yet compelling"
+      },
+      {
+        "grade": "D",
+        "label": "Weak research result",
+        "min_score": 45,
+        "recommendation": "RESEARCH DEFER - resolve weaknesses before further testing"
+      },
+      {
+        "grade": "F",
+        "label": "Poor research result",
+        "min_score": 0,
+        "recommendation": "RESEARCH REJECT - insufficient backtest quality"
+      }
+    ]
+  },
+  "limitations": [
+    "The score ranks backtest research evidence; it does not predict or authorize live profitability.",
+    "Expectancy R uses the initial stop-loss ratio recorded by Freqtrade and assumes it represents intended initial risk.",
+    "Calibration contains 2020-2025 crypto backtests and may not generalize to other markets or regimes."
+  ],
+  "metric_requirements": {
+    "minimum_expectancy_coverage": 0.95,
+    "minimum_expectancy_trades": 30
+  },
+  "metric_schema": "stratscorer.score.v2",
+  "name": "Calibrated Research Strategy Score",
+  "version": "v2.0",
+  "weights": {
+    "components": {
+      "consistency": 0.2,
+      "profitability": 0.25,
+      "risk_adjusted_returns": 0.35,
+      "risk_management": 0.15,
+      "sample_size": 0.05
+    },
+    "subweights": {
+      "consistency": {
+        "sqn": 0.45,
+        "win_rate": 0.55
+      },
+      "profitability": {
+        "cagr": 0.3,
+        "expectancy_r": 0.3,
+        "profit_factor_ln": 0.4
+      },
+      "risk_adjusted_returns": {
+        "calmar": 0.25,
+        "sharpe": 0.4,
+        "sortino": 0.35
+      },
+      "risk_management": {
+        "max_drawdown": 1.0
+      }
+    }
+  }
+}

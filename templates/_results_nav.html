@@ -1,0 +1,6 @@
+<nav class="backtests-nav results-nav" aria-label="Results workspace">
+    <a href="/" class="backtests-nav-link{% if request.path == '/' %} active{% endif %}"{% if request.path == '/' %} aria-current="page"{% endif %}>Browse</a>
+    {% if not read_only %}
+    <a href="/results/manage" class="backtests-nav-link{% if request.path == '/results/manage' %} active{% endif %}"{% if request.path == '/results/manage' %} aria-current="page"{% endif %}>Browse &amp; Manage</a>
+    {% endif %}
+</nav>

@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <div class="workspace-heading workspace-intro">
+        <h2>Strategy League</h2>
+        <p>The highest Overall score selects each strategy’s timeframe. Ties favor higher Confidence, then Score.</p>
+    </div>
+    <div class="controls league-controls">
+        <input type="text" id="searchInput" placeholder="Search strategies..." onkeyup="filterTable()">
+        <select id="timeframeFilter" onchange="filterTable()">
+            <option value="">All Timeframes</option>
+            <option value="1d">1d</option>
+            <option value="12h">12h</option>
+            <option value="8h">8h</option>
+            <option value="6h">6h</option>
+            <option value="4h">4h</option>
+            <option value="2h">2h</option>
+            <option value="1h">1h</option>
+            <option value="30m">30m</option>
+            <option value="15m">15m</option>
+            <option value="5m">5m</option>
+        </select>
+        <label class="favorites-filter"><input type="checkbox" id="leagueFavoritesOnly" onchange="filterTable()"> Favorites only</label>
+        <button onclick="exportToMarkdown()" class="btn-export" style="margin-left: auto;">
+            📄 Export to Markdown
+        </button>
+    </div>
+</div>
+
+<aside class="score-caution">
+    <strong>Experimental research scores</strong>
+    Historical results cannot predict future profits. Realized drawdowns can hide losses on open positions.
+    Rows marked <b>Indicative</b> use fewer trades per period. Check their evidence before comparing scores.
+    Limited evidence reduces confidence. Without a usable Overall, the best stored Score appears after ranked runs. Never use a score alone to approve live trading.
+</aside>
+{% include "_comparison_picker.html" %}
+<p id="favoritesStatus" class="error" role="status" hidden></p>
+<div class="table-container">
+    <table id="leagueTable" class="overview-table league-overview-table">
+        <thead>
+            <tr>
+                <th onclick="sortTable(0)">ID</th>
+                <th onclick="sortTable(1)">Date</th>
+                <th onclick="sortTable(2)">Strategy</th>
+                <th onclick="sortTable(3)">TF</th>
+                <th onclick="sortTable(4)">Score</th>
+                <th onclick="sortTable(5)">Performance</th>
+                <th onclick="sortTable(6)">Robustness</th>
+                <th onclick="sortTable(7)">Risk</th>
+                <th onclick="sortTable(8)">Confidence</th>
+                <th onclick="sortTable(9)">Overall</th>
+                <th onclick="sortTable(10)">Trades</th>
+                <th onclick="sortTable(11)">Win %</th>
+                <th onclick="sortTable(12)">Profit %</th>
+                <th onclick="sortTable(13)">PF</th>
+                <th onclick="sortTable(14)">DD %</th>
+                <th onclick="sortTable(15)">Sharpe</th>
+                <th onclick="sortTable(16)">Sortino</th>
+                <th onclick="sortTable(17)">Calmar</th>
+                <th onclick="sortTable(18)">CAGR</th>
+                <th onclick="sortTable(19)" title="v2 uses R/trade; older rows use legacy account units">Score Expectancy</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="leagueBody">
+            <tr>
+                <td colspan="21" class="loading">Loading league...</td>
+            </tr>
+        </tbody>
+    </table>
+    <p id="emptyState" class="subtitle" style="display: none;">No strategies found. Run backtests to see rankings.</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='score-preview.js', v=app_version) }}"></script>
+<script src="{{ url_for('static', filename='result-comparison.js', v=app_version) }}"></script>
+<script src="{{ url_for('static', filename='strategy-favorites.js', v=app_version) }}"></script>
+<script>
+    async function loadLeague() {
+        try {
+            const response = await fetch('/api/league');
+            if (!response.ok) throw new Error('Unable to load league');
+            const results = await response.json();
+            displayLeague(results);
+        } catch (error) {
+            console.error('Error loading league:', error);
+            StratScorerDOM.emptyTable(
+                document.getElementById('leagueBody'), 'Error loading league', 21, 'error'
+            );
+        }
+    }
+
+    function displayLeague(results) {
+        const tbody = document.getElementById('leagueBody');
+        StratScorerDOM.clear(tbody);
+
+
+        results.forEach(result => {
+            const row = tbody.insertRow();
+            StratScorerDOM.cell(row, result.id);
+            StratScorerDOM.cell(row, formatDate(result.run_date));
+            const strategyCell = StratScorerDOM.cell(row, result.strategy_name, 'overview-strategy');
+            strategyCell.title = String(result.strategy_name || '');
+            StratScorerDOM.cell(row, result.timeframe || 'N/A');
+            const scoreCell = StratScorerDOM.cell(row, '');
+            const storedLink = document.createElement('a');
+            storedLink.href = '/report/' + result.id + '#score-stored';
+            const stored = StratScorerScore.presentation(result);
+            storedLink.className = 'stored-link ' + StratScorerScore.badgeClass(stored.grade);
+            storedLink.textContent = stored.available ? stored.score.toFixed(2) : 'N/A';
+            storedLink.title = stored.reason || 'Open stored score details';
+            storedLink.setAttribute('aria-label', 'Stored score ' + storedLink.textContent + '. ' + storedLink.title);
+            if (stored.available) scoreCell.dataset.value = stored.score;
+            scoreCell.appendChild(storedLink);
+            ScorePreview.createCells(row, result.id);
+            if (result.ranking_method === 'stored_fallback') row.dataset.fallback = 'true';
+            StratScorerDOM.cell(row, result.total_trades || 0);
+            StratScorerDOM.cell(row, formatPercent(result.winrate), result.winrate > 0.5 ? 'positive' : 'negative');
+            StratScorerDOM.cell(row, `${formatNumber(result.profit_total_pct)}%`, result.profit_total_pct > 0 ? 'positive' : 'negative');
+            StratScorerScore.ratioCell(row, result, 'profit_factor', formatNumber);
+            StratScorerDOM.cell(row, formatPercent(result.max_drawdown_account), 'negative');
+            StratScorerScore.ratioCell(row, result, 'sharpe', formatNumber);
+            StratScorerScore.ratioCell(row, result, 'sortino', formatNumber);
+            StratScorerScore.ratioCell(row, result, 'calmar', formatNumber);
+            StratScorerDOM.cell(row, formatPercent(result.cagr), result.cagr > 0 ? 'positive' : 'negative');
+            StratScorerDOM.cell(row, formatScoreExpectancy(result), scoreExpectancyValue(result) > 0 ? 'positive' : 'negative');
+            const actionCell = StratScorerDOM.cell(row, '');
+            actionCell.classList.add('result-row-actions');
+            actionCell.appendChild(StratScorerComparison.checkbox(result));
+            const favorite = StratScorerFavorites.button(result, filterTable);
+            if (favorite) actionCell.appendChild(favorite);
+            actionCell.appendChild(StratScorerDOM.resultLink(result.id));
+        });
+        filterTable();
+        ScorePreview.loadRows(tbody);
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr) return 'N/A';
+        const date = new Date(dateStr);
+        return date.toLocaleString('en-GB', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+
+    function formatPercent(value) {
+        if (value === null || value === undefined) return 'N/A';
+        return (value * 100).toFixed(2) + '%';
+    }
+
+    function formatNumber(value) {
+        if (value === null || value === undefined) return 'N/A';
+        return parseFloat(value).toFixed(2);
+    }
+
+    function scoreExpectancyValue(result) {
+        return ['v2.0', 'v2.1'].includes(result.scoring_version)
+            ? result.score_expectancy_r
+            : result.expectancy;
+    }
+
+    function formatScoreExpectancy(result) {
+        if (['v2.0', 'v2.1'].includes(result.scoring_version)) {
+            return result.score_expectancy_r == null
+                ? 'N/A R/trade'
+                : `${formatNumber(result.score_expectancy_r)} R/trade`;
+        }
+        return result.expectancy == null
+            ? 'N/A legacy'
+            : `${formatNumber(result.expectancy)} legacy`;
+    }
+
+    function filterTable() {
+        const searchInput = document.getElementById('searchInput').value.toLowerCase();
+        const tfFilter = document.getElementById('timeframeFilter').value;
+        const favoritesOnly = document.getElementById('leagueFavoritesOnly').checked;
+        const rows = document.getElementById('leagueBody').rows;
+        let visibleCount = 0;
+        for (const row of rows) {
+            if (row.cells.length < 4) continue;
+            const strategyName = row.cells[2].textContent.toLowerCase();
+            const timeframe = row.cells[3].textContent;
+            const favorite = row.querySelector('.favorite-toggle')?.getAttribute('aria-pressed') === 'true';
+            row.hidden = !(strategyName.includes(searchInput) &&
+                (!tfFilter || timeframe === tfFilter) && (!favoritesOnly || favorite));
+            if (!row.hidden) visibleCount++;
+        }
+        const empty = document.getElementById('emptyState');
+        empty.textContent = rows.length ? 'No strategies match these filters.' : 'No strategies found. Run backtests to see rankings.';
+        empty.style.display = visibleCount ? 'none' : 'block';
+    }
+
+    function sortTable(columnIndex) {
+        const table = document.getElementById('leagueTable');
+        const tbody = table.getElementsByTagName('tbody')[0];
+        const rows = Array.from(tbody.getElementsByTagName('tr'));
+
+        const ascending = table.dataset.order === String(columnIndex);
+        table.dataset.order = ascending ? '' : String(columnIndex);
+        rows.sort((a, b) => {
+            if ((columnIndex >= 4 && columnIndex <= 9) || [13, 15, 16, 17].includes(columnIndex)) {
+                const x = a.cells[columnIndex]?.dataset.value;
+                const y = b.cells[columnIndex]?.dataset.value;
+                if (x == null || y == null) return Number(x == null) - Number(y == null);
+                return (ascending ? 1 : -1) * (Number(x) - Number(y)) ||
+                    Number(b.cells[0].textContent) - Number(a.cells[0].textContent);
+            }
+            const aVal = a.getElementsByTagName('td')[columnIndex]?.textContent || '';
+            const bVal = b.getElementsByTagName('td')[columnIndex]?.textContent || '';
+
+            const aNum = parseFloat(aVal.replace(/[^0-9.-]/g, ''));
+            const bNum = parseFloat(bVal.replace(/[^0-9.-]/g, ''));
+
+            if (!isNaN(aNum) && !isNaN(bNum)) {
+                return ascending ? aNum - bNum : bNum - aNum;
+            }
+
+            return (ascending ? -1 : 1) * aVal.localeCompare(bVal);
+        });
+
+        rows.forEach(row => tbody.appendChild(row));
+    }
+
+    async function exportToMarkdown() {
+        try {
+            const response = await fetch('/api/league/export/markdown');
+
+            if (!response.ok) {
+                throw new Error('Export failed');
+            }
+
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `strategy-league-${new Date().toISOString().split('T')[0]}.md`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        } catch (error) {
+            console.error('Error exporting to markdown:', error);
+            alert('Failed to export to markdown. Please try again.');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadLeague);
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) loadLeague();
+    });
+</script>
+{% endblock %}

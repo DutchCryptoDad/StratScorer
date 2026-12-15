@@ -1,0 +1,8 @@
+<nav class="backtests-nav" aria-label="Backtests sections">
+    <a href="{{ url_for('run_backtest_page') }}" class="backtests-nav-link{% if backtests_view == 'run' %} active{% endif %}"
+        {% if backtests_view == 'run' %}aria-current="page"{% endif %}>Run Backtest</a>
+    <a href="/run/activity" class="backtests-nav-link{% if backtests_view == 'activity' %} active{% endif %}"
+        {% if backtests_view == 'activity' %}aria-current="page"{% endif %}>Activity</a>
+    <a href="/run/coverage" class="backtests-nav-link{% if backtests_view == 'coverage' %} active{% endif %}"
+        {% if backtests_view == 'coverage' %}aria-current="page"{% endif %}>Coverage</a>
+</nav>

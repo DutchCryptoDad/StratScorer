@@ -1,0 +1,375 @@
+{% extends "base.html" %}
+
+{% block title %}Strategy Analysis - StratScorer2026{% endblock %}
+
+{% block content %}
+<div class="strategy-analysis-container">
+    <div class="workspace-heading workspace-intro">
+        <h2>Strategy Analysis</h2>
+        <p>Check strategies for lookahead bias and startup candle requirements.</p>
+    </div>
+    <div id="alert-container"></div>
+
+    <!-- Strategy Selection Section -->
+    <div class="form-section">
+        <h3>📋 Select Strategy</h3>
+        <p class="form-help">Search for a strategy file to analyze</p>
+
+        <div class="form-group strategy-combobox">
+            <label for="strategyAnalysisSearch">Search by strategy or filename</label>
+            <input id="strategyAnalysisSearch" class="form-control" type="search" role="combobox"
+                autocomplete="off" aria-autocomplete="list" aria-expanded="false"
+                aria-controls="strategyAnalysisSuggestions"
+                aria-describedby="strategyAnalysisHelp strategySearchStatus"
+                placeholder="Start typing a strategy name…">
+            <input id="strategyAnalysisValue" type="hidden">
+            <div id="strategyAnalysisSuggestions" class="combobox-results" role="listbox" hidden></div>
+            <small id="strategyAnalysisHelp" class="form-help">Type at least two characters, then choose a strategy from the matching results.</small>
+            <span id="strategySearchStatus" class="form-help" role="status" aria-live="polite"></span>
+        </div>
+
+        <div id="strategyInfo" class="strategy-info" style="display: none;">
+            <div class="info-grid">
+                <div class="info-item">
+                    <strong>Strategy Name:</strong>
+                    <span id="strategyName">-</span>
+                </div>
+                <div class="info-item">
+                    <strong>Type:</strong>
+                    <span id="strategyType">-</span>
+                </div>
+                <div class="info-item">
+                    <strong>Config:</strong>
+                    <span id="strategyConfig">-</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analysis Commands Section -->
+    <div class="form-section" style="margin-top: 2rem;">
+        <h3>🔬 Analysis Commands</h3>
+        <p class="form-help">Run validation analysis on the selected strategy</p>
+
+        <div id="futuresWarning" class="alert alert-info" style="display: none; margin-bottom: 1.5rem;">
+            ⚠️ <strong>Note for Futures Strategies:</strong> Recursive analysis validates strategies in both spot and futures modes.
+            Make sure you have downloaded both spot and futures data for all pairs, or the analysis will fail.
+            Use the <strong>Admin → Freqtrade Maintenance</strong> page to download missing data.
+        </div>
+
+        <div class="analysis-buttons">
+            <button type="button" id="lookaheadBtn" class="btn-primary analysis-btn" disabled>
+                🔍 Lookahead Analysis
+                <small>Check for lookahead bias</small>
+            </button>
+            <button type="button" id="recursiveBtn" class="btn-primary analysis-btn" disabled>
+                🔄 Recursive Analysis
+                <small>Validate startup candle requirements</small>
+            </button>
+        </div>
+    </div>
+
+    <!-- Command Output Section -->
+    <div class="form-section" style="margin-top: 2rem;">
+        <h3>📊 Analysis Output</h3>
+        <div class="command-output-container">
+            <div id="analysisOutput" class="code-output">
+                <pre>Select a strategy and click an analysis button to begin.</pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='backtests-common.js') }}"></script>
+<script>
+    const common = window.StratScorerBacktests;
+    const strategySearch = document.getElementById('strategyAnalysisSearch');
+    const strategyValue = document.getElementById('strategyAnalysisValue');
+    const strategySuggestions = document.getElementById('strategyAnalysisSuggestions');
+    const strategySearchStatus = document.getElementById('strategySearchStatus');
+    let selectedStrategy = null;
+    let strategyInfo = null;
+    let suggestionButtons = [];
+    let activeSuggestion = -1;
+    let suggestionRequest = 0;
+    let infoRequest = 0;
+
+    function closeSuggestions() {
+        strategySuggestions.hidden = true;
+        strategySearch.setAttribute('aria-expanded', 'false');
+        strategySearch.removeAttribute('aria-activedescendant');
+        suggestionButtons = [];
+        activeSuggestion = -1;
+    }
+
+    function clearSelectedStrategy(message = '') {
+        infoRequest += 1;
+        selectedStrategy = null;
+        strategyInfo = null;
+        strategyValue.value = '';
+        document.getElementById('strategyInfo').style.display = 'none';
+        document.getElementById('futuresWarning').style.display = 'none';
+        document.getElementById('lookaheadBtn').disabled = true;
+        document.getElementById('recursiveBtn').disabled = true;
+        strategySearchStatus.textContent = message;
+    }
+
+    function setActiveSuggestion(index) {
+        if (!suggestionButtons.length) return;
+        activeSuggestion = (index + suggestionButtons.length) % suggestionButtons.length;
+        suggestionButtons.forEach((button, position) => {
+            button.classList.toggle('active', position === activeSuggestion);
+            button.setAttribute('aria-selected', position === activeSuggestion ? 'true' : 'false');
+        });
+        strategySearch.setAttribute('aria-activedescendant', suggestionButtons[activeSuggestion].id);
+    }
+
+    async function loadSuggestions() {
+        const query = strategySearch.value.trim();
+        const requestId = ++suggestionRequest;
+        if (query.length < 2) {
+            closeSuggestions();
+            return;
+        }
+        try {
+            const strategies = await common.fetchJson(`/api/strategies?q=${encodeURIComponent(query)}&limit=20`);
+            if (requestId !== suggestionRequest) return;
+            StratScorerDOM.clear(strategySuggestions);
+            if (!strategies.length) {
+                strategySuggestions.appendChild(StratScorerDOM.element('p', {
+                    text: 'No strategies found', className: 'combobox-empty'
+                }));
+            } else {
+                strategies.forEach((strategy, index) => {
+                    const option = common.button(
+                        `${strategy.name} · ${strategy.filename}`,
+                        'combobox-option',
+                        () => selectStrategy(strategy)
+                    );
+                    option.id = `strategy-analysis-option-${index}`;
+                    option.setAttribute('role', 'option');
+                    option.setAttribute('aria-selected', 'false');
+                    strategySuggestions.appendChild(option);
+                });
+            }
+            suggestionButtons = Array.from(strategySuggestions.querySelectorAll('[role="option"]'));
+            strategySuggestions.hidden = false;
+            strategySearch.setAttribute('aria-expanded', 'true');
+            activeSuggestion = -1;
+        } catch (error) {
+            if (requestId !== suggestionRequest) return;
+            StratScorerDOM.clear(strategySuggestions);
+            strategySuggestions.appendChild(StratScorerDOM.element('p', {
+                text: error.message, className: 'error combobox-empty'
+            }));
+            strategySuggestions.hidden = false;
+            strategySearch.setAttribute('aria-expanded', 'true');
+        }
+    }
+
+    async function selectStrategy(strategy) {
+        const requestId = ++infoRequest;
+        strategySearch.value = strategy.name;
+        strategyValue.value = strategy.filename;
+        selectedStrategy = null;
+        strategyInfo = null;
+        document.getElementById('strategyInfo').style.display = 'none';
+        document.getElementById('futuresWarning').style.display = 'none';
+        document.getElementById('lookaheadBtn').disabled = true;
+        document.getElementById('recursiveBtn').disabled = true;
+        strategySearchStatus.textContent = `Resolving ${strategy.name}…`;
+        closeSuggestions();
+        try {
+            const response = await fetch('/api/strategies/info', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ filename: strategy.filename })
+            });
+
+            const resolvedInfo = await response.json();
+            if (!response.ok) throw new Error(resolvedInfo.error || 'Failed to load strategy info');
+            if (requestId !== infoRequest) return;
+
+            strategyInfo = resolvedInfo;
+            selectedStrategy = strategy.filename;
+
+            // Update UI with strategy info
+            document.getElementById('strategyName').textContent = strategyInfo.strategy_name;
+            document.getElementById('strategyType').textContent = strategyInfo.strategy_type;
+            document.getElementById('strategyConfig').textContent = strategyInfo.config_file;
+            document.getElementById('strategyInfo').style.display = 'block';
+
+            // Show warning for futures strategies
+            if (strategyInfo.strategy_type === 'futures') {
+                document.getElementById('futuresWarning').style.display = 'block';
+            } else {
+                document.getElementById('futuresWarning').style.display = 'none';
+            }
+
+            // Enable analysis buttons
+            document.getElementById('lookaheadBtn').disabled = false;
+            document.getElementById('recursiveBtn').disabled = false;
+            strategySearchStatus.textContent = `Selected ${strategyInfo.strategy_name} · ${strategy.filename}`;
+
+        } catch (error) {
+            if (requestId !== infoRequest) return;
+            clearSelectedStrategy('Choose another matching strategy.');
+            showAlert('Error loading strategy info: ' + error.message, 'error');
+        }
+    }
+
+    const debouncedSuggestions = common.debounce(loadSuggestions, 200);
+    strategySearch.addEventListener('input', () => {
+        clearSelectedStrategy(
+            strategySearch.value.trim() ? 'Select a matching strategy from the search results.' : ''
+        );
+        debouncedSuggestions();
+    });
+    strategySearch.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            setActiveSuggestion(activeSuggestion + 1);
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            setActiveSuggestion(activeSuggestion - 1);
+        } else if (event.key === 'Enter' && activeSuggestion >= 0) {
+            event.preventDefault();
+            suggestionButtons[activeSuggestion].click();
+        } else if (event.key === 'Escape') {
+            closeSuggestions();
+        }
+    });
+    document.addEventListener('click', event => {
+        if (!event.target.closest('.strategy-combobox')) closeSuggestions();
+    });
+
+    // Show alert message
+    function showAlert(message, type = 'info') {
+        const alertContainer = document.getElementById('alert-container');
+        const alertClass = type === 'error' ? 'alert-error' : type === 'success' ? 'alert-success' : 'alert-info';
+
+        alertContainer.innerHTML = `
+            <div class="alert ${alertClass}">
+                ${message}
+            </div>
+        `;
+
+        // Auto-dismiss after 5 seconds
+        setTimeout(() => {
+            alertContainer.innerHTML = '';
+        }, 5000);
+    }
+
+    // Execute analysis command
+    async function executeAnalysis(analysisType) {
+        if (!selectedStrategy || !strategyInfo) {
+            showAlert('Please select a strategy first', 'error');
+            return;
+        }
+
+        const outputDiv = document.getElementById('analysisOutput');
+        const outputPre = outputDiv.querySelector('pre');
+
+        // Show loading state
+        outputDiv.classList.remove('error', 'success');
+        outputDiv.classList.add('loading');
+
+        const commandName = analysisType === 'lookahead' ? 'Lookahead Analysis' : 'Recursive Analysis';
+        outputPre.textContent = `Executing: ${commandName} on ${strategyInfo.strategy_name}...\n\n⏳ This may take several minutes... Streaming live output below...\n\n`;
+
+        try {
+            // Start the command
+            const response = await fetch('/api/strategy-analysis/run', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    analysis_type: analysisType,
+                    strategy_name: strategyInfo.strategy_name,
+                    strategy_type: strategyInfo.strategy_type
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                outputDiv.classList.remove('loading');
+                outputDiv.classList.add('error');
+                outputPre.textContent = `Error executing ${commandName}:\n\n${result.error || 'Unknown error'}`;
+                return;
+            }
+
+            // Start polling for output
+            const jobId = result.job_id;
+            let nextStart = 0;
+            let allLines = [];
+
+            const pollOutput = async () => {
+                try {
+                    const outputResponse = await fetch(`/api/freqtrade/output/${jobId}?start=${nextStart}`);
+                    const outputData = await outputResponse.json();
+
+                    // Append new lines
+                    if (outputData.lines && outputData.lines.length > 0) {
+                        allLines = allLines.concat(outputData.lines);
+                        nextStart = outputData.next_start;
+
+                        // Update display with all lines
+                        const timestamp = new Date().toLocaleString();
+                        outputPre.textContent = `[${timestamp}] ${commandName}: ${strategyInfo.strategy_name}\n\n${allLines.join('\n')}`;
+
+                        // Auto-scroll to bottom
+                        outputDiv.scrollTop = outputDiv.scrollHeight;
+                    }
+
+                    // Check if completed
+                    if (outputData.completed) {
+                        outputDiv.classList.remove('loading');
+
+                        if (outputData.error) {
+                            outputDiv.classList.add('error');
+                            outputPre.textContent += `\n\n❌ Error: ${outputData.error}`;
+                        } else if (outputData.exit_code !== 0) {
+                            outputDiv.classList.add('error');
+                            outputPre.textContent += `\n\n❌ Analysis failed with exit code ${outputData.exit_code}`;
+                        } else {
+                            outputDiv.classList.add('success');
+                            outputPre.textContent += `\n\n✅ Analysis completed successfully!`;
+                        }
+                    } else {
+                        // Continue polling every 500ms
+                        setTimeout(pollOutput, 500);
+                    }
+                } catch (error) {
+                    outputDiv.classList.remove('loading');
+                    outputDiv.classList.add('error');
+                    outputPre.textContent += `\n\n❌ Polling error: ${error.message}`;
+                }
+            };
+
+            // Start polling
+            pollOutput();
+
+        } catch (error) {
+            outputDiv.classList.remove('loading');
+            outputDiv.classList.add('error');
+            outputPre.textContent = `Network error:\n\n${error.message}`;
+        }
+    }
+
+    // Attach event listeners to analysis buttons
+    document.getElementById('lookaheadBtn').addEventListener('click', () => {
+        executeAnalysis('lookahead');
+    });
+
+    document.getElementById('recursiveBtn').addEventListener('click', () => {
+        executeAnalysis('recursive');
+    });
+
+</script>
+{% endblock %}

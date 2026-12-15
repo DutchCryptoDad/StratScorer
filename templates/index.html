@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="results-workspace compact-actions">
+    <div class="workspace-heading workspace-intro">
+        <h2>All Results</h2>
+        <p>Compare saved runs. A score is not a claim of future or live profitability.</p>
+    </div>
+    {% include '_results_nav.html' %}
+    <form id="resultsFilters" class="results-filter-grid" role="search">
+        <label>Strategy<input type="search" id="resultsSearch" name="q" placeholder="Search strategies…"></label>
+        <label>Timeframe<select id="resultsTimeframe" name="timeframe">
+            <option value="">All timeframes</option>
+            {% for timeframe in ['1d', '4h', '1h', '30m', '15m', '5m'] %}<option value="{{ timeframe }}">{{ timeframe }}</option>{% endfor %}
+        </select></label>
+        <label>Rows<select id="resultsPageSize" name="per_page"><option>25</option><option selected>50</option><option>100</option></select></label>
+        <label class="favorites-filter"><input type="checkbox" name="favorites" value="1"> Favorites only</label>
+        <div class="results-filter-actions">
+            <button type="submit" class="btn-primary">Apply</button>
+            <button type="button" id="clearResultsFilters" class="btn-secondary">Clear filters</button>
+        </div>
+    </form>
+    {% include "_comparison_picker.html" %}
+    <p id="favoritesStatus" class="error" role="status" hidden></p>
+    <p id="resultsStatus" class="status-message" role="status" aria-live="polite">Loading results…</p>
+    <div class="table-container"><table class="overview-table results-overview-table">
+        <thead><tr>
+            <th><button class="table-sort" data-sort="id">ID</button></th><th><button class="table-sort" data-sort="run_date">Date</button></th>
+            <th><button class="table-sort" data-sort="strategy">Strategy</button></th><th><button class="table-sort" data-sort="timeframe">TF</button></th>
+            <th><button class="table-sort" data-sort="overall">Overall</button></th><th><button class="table-sort" data-sort="trades">Trades</button></th>
+            <th>Win %</th><th><button class="table-sort" data-sort="profit">Profit %</button></th>
+            <th><button class="table-sort" data-sort="sharpe">Sharpe</button></th><th><button class="table-sort" data-sort="drawdown">Drawdown %</button></th><th>Actions</th>
+        </tr></thead>
+        <tbody id="resultsBody"><tr><td colspan="11" class="loading">Loading results…</td></tr></tbody>
+    </table></div>
+    <nav class="pagination-controls" aria-label="Results pages">
+        <button type="button" id="resultsPrevious" class="btn-secondary">Previous</button><span id="resultsPageLabel">Page 1</span>
+        <button type="button" id="resultsNext" class="btn-secondary">Next</button>
+    </nav>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='score-preview.js', v=app_version) }}"></script>
+<script src="{{ url_for('static', filename='result-comparison.js', v=app_version) }}"></script>
+<script src="{{ url_for('static', filename='strategy-favorites.js', v=app_version) }}"></script>
+<script src="{{ url_for('static', filename='results-browser.js', v=app_version) }}"></script>{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Manage Results - StratScorer2026{% endblock %}
+{% block content %}
+<div class="results-workspace manage-results-workspace compact-actions">
+    <div class="workspace-heading"><div><p class="eyebrow">Results</p><h2>Browse &amp; Manage</h2>
+        <p class="subtitle">Build a stable selection, preview every affected record and file, then confirm cleanup.</p></div></div>
+    {% include '_results_nav.html' %}
+    <div class="cleanup-warning" role="note"><strong>Safe default:</strong> selected results and unreferenced archives are removed. Active strategy source files are retained unless recoverable retirement is explicitly enabled.</div>
+    <form id="manageFilters" class="results-filter-grid manage-filter-grid" role="search">
+        <label>Strategy<input type="search" name="q" placeholder="Search strategies…"></label>
+        <label>Timeframe<select name="timeframe"><option value="">All</option>{% for tf in ['1d','4h','1h','30m','15m','5m'] %}<option>{{ tf }}</option>{% endfor %}</select></label>
+        <label>Market<select name="market_type"><option value="">All</option><option value="spot">Spot</option><option value="futures">Futures</option><option value="unknown">Legacy / unknown</option></select></label>
+        <label>Profitability<select name="profitability"><option value="">All</option><option value="profitable">Profitable</option><option value="unprofitable">Unprofitable</option><option value="zero">Zero</option></select></label>
+        <label>Min score<input type="number" name="min_score" min="0" max="100" step="0.01"></label>
+        <label>Max score<input type="number" name="max_score" min="0" max="100" step="0.01"></label>
+        <label>From<input type="date" name="date_from"></label><label>To<input type="date" name="date_to"></label>
+        <div class="manage-filter-actions">
+            <fieldset class="grade-filter"><legend>Grades</legend>
+                {% for grade in ['A+','A','B','C','D','F','F*','N/A'] %}<label><input type="checkbox" name="grade" value="{{ grade }}"> {{ grade }}</label>{% endfor %}
+                <button type="button" id="dOrWorse" class="btn-secondary">D or worse</button>
+            </fieldset>
+            <label>Rows<select name="per_page"><option>25</option><option selected>50</option><option>100</option></select></label>
+            <button type="submit" class="btn-primary">Apply filters</button>
+        </div>
+    </form>
+    <div class="selection-toolbar" role="region" aria-label="Result selection">
+        <button type="button" id="selectPage" class="btn-secondary">Select page</button>
+        <button type="button" id="selectMatching" class="btn-secondary">Select all matching</button>
+        <button type="button" id="expandStrategies" class="btn-secondary">Expand to selected strategies</button>
+        <button type="button" id="clearSelection" class="btn-secondary">Clear</button>
+        <span id="selectionStatus" role="status" aria-live="polite">0 results selected</span>
+    </div>
+    <div class="table-container"><table class="overview-table cleanup-results-table">
+        <thead><tr><th><span class="sr-only">Select</span></th><th>ID</th><th>Date</th><th>Strategy</th><th>TF</th><th>Grade</th><th>Score</th><th>Profit %</th><th>Market</th></tr></thead>
+        <tbody id="manageResultsBody"><tr><td colspan="9" class="loading">Loading results…</td></tr></tbody>
+    </table></div>
+    <nav class="pagination-controls" aria-label="Management result pages"><button id="managePrevious" type="button" class="btn-secondary">Previous</button><span id="managePageLabel">Page 1</span><button id="manageNext" type="button" class="btn-secondary">Next</button></nav>
+    <div class="cleanup-action-bar">
+        <label class="retire-option"><input type="checkbox" id="retireSources"> Retire eligible active strategy sources after deleting all their results</label>
+        <button type="button" id="previewCleanup" class="btn-danger" disabled>Preview cleanup</button>
+    </div>
+    <section id="cleanupPreview" class="cleanup-preview" hidden aria-live="polite"></section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='manage-results.js') }}"></script>{% endblock %}

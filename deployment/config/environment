@@ -1,0 +1,36 @@
+# StratScorer Environment Variables
+# Loaded by systemd services
+
+# Redis Configuration
+REDIS_HOST=127.0.0.1
+REDIS_PORT=16379
+REDIS_DB=0
+
+# Waitress and Flask configuration
+WEB_HOST=127.0.0.1
+# Full control requires explicit confirmation in the installation wizard.
+WEB_LAN_ACCESS=read-only
+WEB_PORT=5000
+# Serve anonymous read-only MCP on the same trusted web port.
+MCP_WEB=1
+FLASK_ENV=production
+FLASK_DEBUG=0
+
+# Logging
+LOG_LEVEL=INFO
+
+# RQ Worker Configuration
+RQ_WORKER_CONCURRENCY=2
+RQ_WORKER_TTL=3600
+RQ_JOB_TIMEOUT=3600
+
+# Backtest resource safety for a host with 7 GiB of usable RAM (limits in MiB).
+BACKTEST_MAX_MEMORY_MIB=2560
+BACKTEST_HOST_MEMORY_RESERVE_MIB=3072
+BACKTEST_MEMORY_SAMPLE_SECONDS=1
+BACKTEST_MEMORY_BREACH_SAMPLES=3
+BACKTEST_TERMINATE_GRACE_SECONDS=10
+STALE_BATCH_MIN_AGE_SECONDS=600
+
+# Python
+PYTHONUNBUFFERED=1

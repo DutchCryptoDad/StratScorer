@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="campaigns-container">
+    <h2>📁 Campaigns</h2>
+    <p class="page-description">Organize related backtests into campaigns for better analysis and comparison</p>
+
+    <!-- Create Campaign Section -->
+    <div class="create-campaign-section">
+        <h3>Create New Campaign</h3>
+        <div class="form-row">
+            <input type="text" id="campaignName" class="form-control" placeholder="Campaign name (e.g., 'January 2025 Testing')">
+            <input type="text" id="campaignDesc" class="form-control" placeholder="Description (optional)">
+            <button id="createCampaignBtn" class="btn-primary" onclick="createCampaign()">Create Campaign</button>
+        </div>
+    </div>
+
+    <!-- Campaigns List -->
+    <div class="campaigns-list">
+        <h3>All Campaigns</h3>
+        <div class="table-container">
+            <table id="campaignsTable">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th>Status</th>
+                        <th>Backtests</th>
+                        <th>Avg Profit</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="campaignsBody">
+                    <tr>
+                        <td colspan="7" class="loading">Loading campaigns...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Campaign Details Modal -->
+<div id="campaignModal" class="modal">
+    <div class="modal-content modal-large">
+        <span class="close" onclick="closeCampaignModal()">&times;</span>
+        <div id="campaignDetailContent">
+            <!-- Campaign details will be loaded here -->
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentCampaignId = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        loadCampaigns();
+    });
+
+    async function loadCampaigns() {
+        try {
+            const response = await fetch('/api/campaigns');
+            const campaigns = await response.json();
+
+            const tbody = document.getElementById('campaignsBody');
+            tbody.innerHTML = '';
+
+            if (campaigns.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="no-data">No campaigns yet. Create your first campaign above!</td></tr>';
+                return;
+            }
+
+            campaigns.forEach(campaign => {
+                const row = tbody.insertRow();
+
+                const statusClass = {
+                    'active': 'status-running',
+                    'completed': 'status-completed',
+                    'archived': 'status-unknown'
+                }[campaign.status] || 'status-unknown';
+
+                const avgProfit = campaign.avg_profit != null ? formatNumber(campaign.avg_profit) + '%' : 'N/A';
+
+                row.innerHTML = `
+                    <td><strong>${escapeHtml(campaign.name)}</strong></td>
+                    <td>${escapeHtml(campaign.description || 'No description')}</td>
+                    <td><span class="status-badge ${statusClass}">${campaign.status}</span></td>
+                    <td>${campaign.backtest_count || 0}</td>
+                    <td class="${campaign.avg_profit > 0 ? 'positive' : 'negative'}">${avgProfit}</td>
+                    <td>${formatDate(campaign.created_at)}</td>
+                    <td>
+                        <button class="btn-detail" onclick="viewCampaign(${campaign.id})">View</button>
+                        ${campaign.status === 'active' ? `<button class="btn-secondary" onclick="completeCampaign(${campaign.id})">Complete</button>` : ''}
+                    </td>
+                `;
+            });
+        } catch (error) {
+            console.error('Error loading campaigns:', error);
+            document.getElementById('campaignsBody').innerHTML =
+                '<tr><td colspan="7" class="error">Error loading campaigns</td></tr>';
+        }
+    }
+
+    async function createCampaign() {
+        const name = document.getElementById('campaignName').value.trim();
+        const description = document.getElementById('campaignDesc').value.trim();
+
+        if (!name) {
+            alert('Please enter a campaign name');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/campaigns', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: name,
+                    description: description || null
+                })
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                // Clear form
+                document.getElementById('campaignName').value = '';
+                document.getElementById('campaignDesc').value = '';
+
+                // Reload campaigns list
+                loadCampaigns();
+
+                alert(`Campaign "${name}" created successfully!`);
+            } else {
+                alert(`Error: ${result.error || 'Failed to create campaign'}`);
+            }
+        } catch (error) {
+            console.error('Error creating campaign:', error);
+            alert(`Error: ${error.message}`);
+        }
+    }
+
+    async function viewCampaign(campaignId) {
+        try {
+            // Fetch campaign details
+            const campaignResponse = await fetch(`/api/campaigns/${campaignId}`);
+            const campaign = await campaignResponse.json();
+
+            // Fetch campaign results
+            const resultsResponse = await fetch(`/api/campaigns/${campaignId}/results`);
+            const results = await resultsResponse.json();
+
+            // Fetch campaign summary
+            const summaryResponse = await fetch(`/api/campaigns/${campaignId}/summary`);
+            const summary = await summaryResponse.json();
+
+            displayCampaignDetails(campaign, results, summary);
+
+        } catch (error) {
+            console.error('Error loading campaign details:', error);
+            alert('Error loading campaign details');
+        }
+    }
+
+    function displayCampaignDetails(campaign, results, summary) {
+        const content = document.getElementById('campaignDetailContent');
+
+        let html = `
+            <h2>📁 ${escapeHtml(campaign.name)}</h2>
+            <p class="campaign-desc">${escapeHtml(campaign.description || 'No description')}</p>
+
+            <div class="campaign-stats">
+                <div class="stat-card">
+                    <div class="stat-value">${summary.total_backtests || 0}</div>
+                    <div class="stat-label">Total Backtests</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${summary.strategies_tested || 0}</div>
+                    <div class="stat-label">Strategies Tested</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value ${summary.avg_profit > 0 ? 'positive' : 'negative'}">${formatNumber(summary.avg_profit)}%</div>
+                    <div class="stat-label">Avg Profit</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${formatNumber(summary.avg_sharpe)}</div>
+                    <div class="stat-label">Avg Sharpe</div>
+                </div>
+            </div>
+
+            <h3>Campaign Results</h3>
+        `;
+
+        if (results.length === 0) {
+            html += '<p class="no-data">No backtests in this campaign yet</p>';
+        } else {
+            html += `
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Strategy</th>
+                                <th>TF</th>
+                                <th>Trades</th>
+                                <th>Profit %</th>
+                                <th>Sharpe</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            results.forEach(result => {
+                html += `
+                    <tr>
+                        <td>${formatDate(result.run_date)}</td>
+                        <td>${escapeHtml(result.strategy_name)}</td>
+                        <td>${result.timeframe || 'N/A'}</td>
+                        <td>${result.total_trades || 0}</td>
+                        <td class="${result.profit_total_pct > 0 ? 'positive' : 'negative'}">${formatNumber(result.profit_total_pct)}%</td>
+                        <td class="${result.sharpe > 1 ? 'positive' : 'negative'}">${formatNumber(result.sharpe)}</td>
+                        <td><a href="/" onclick="showResult(${result.id}); return false;">View</a></td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        content.innerHTML = html;
+
+        // Show modal
+        document.getElementById('campaignModal').style.display = 'block';
+    }
+
+    function closeCampaignModal() {
+        document.getElementById('campaignModal').style.display = 'none';
+    }
+
+    async function completeCampaign(campaignId) {
+        if (!confirm('Mark this campaign as completed?')) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/campaigns/${campaignId}/status`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    status: 'completed'
+                })
+            });
+
+            if (response.ok) {
+                loadCampaigns();
+                alert('Campaign marked as completed');
+            } else {
+                alert('Error updating campaign status');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error updating campaign');
+        }
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr) return 'N/A';
+        const date = new Date(dateStr);
+        return date.toLocaleString('en-GB', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+
+    function formatNumber(value) {
+        if (value === null || value === undefined) return 'N/A';
+        return parseFloat(value).toFixed(2);
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // Close modal when clicking outside
+    window.onclick = function (event) {
+        const modal = document.getElementById('campaignModal');
+        if (event.target === modal) {
+            closeCampaignModal();
+        }
+    }
+</script>
+{% endblock %}

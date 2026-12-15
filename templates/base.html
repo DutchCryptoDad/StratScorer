@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}StratScorer2026{% endblock %}</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico', v=app_version) }}">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg', v=app_version) }}">
+    <script>
+        // Set theme as early as possible to avoid flashes
+        (function () {
+            const storedPreference = localStorage.getItem('theme-preference') || 'system';
+            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const resolvedTheme = storedPreference === 'system'
+                ? (prefersDark ? 'dark' : 'light')
+                : storedPreference;
+            document.documentElement.dataset.theme = resolvedTheme;
+            document.documentElement.dataset.themeMode = storedPreference;
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=app_version) }}">
+</head>
+
+<body>
+    <header>
+        <div class="container">
+            <div class="header-top">
+                <div class="header-brand">
+                    <h1>📊 StratScorer2026</h1>
+                    <p class="subtitle">Freqtrade Backtest Results Viewer <span class="app-version">{{ app_version }}</span></p>
+                </div>
+                <div class="service-health" id="serviceHealth" aria-label="Service health" aria-live="polite">
+                    <span class="service-health-summary">Services</span>
+                    <span class="service-health-loading">Checking…</span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <nav class="main-nav">
+                    {% if read_only %}
+                    <span class="nav-link" title="Open the loopback address locally or through SSH to run backtests.">Read-only · Run backtests locally or via SSH</span>
+                    {% else %}
+                    <a href="/run" class="nav-link">🚀 Run Backtest</a>
+                    <a href="/strategy-analysis" class="nav-link">🔍 Strategy Analysis</a>
+                    {% endif %}
+                    <a href="/league" class="nav-link">🏆 Strategy League</a>
+                    <a href="/" class="nav-link">📊 All Results</a>
+                </nav>
+                <div class="header-controls">
+                    {% if not read_only %}
+                    <a href="/docs" class="nav-link">📚 Documentation</a>
+                    <a href="/admin" class="nav-link admin-link">⚙️ Admin</a>
+                    {% endif %}
+                    <div class="theme-toggle" aria-label="Theme selection">
+                        <label for="themeSelect">Theme</label>
+                        <select id="themeSelect" name="theme">
+                            <option value="system">System</option>
+                            <option value="light">Light</option>
+                            <option value="dark">Dark</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>StratScorer2026 {{ app_version }} &copy; 2025</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='script.js', v=app_version) }}"></script>
+    <script src="{{ url_for('static', filename='score-format.js', v=app_version) }}"></script>
+    <script src="{{ url_for('static', filename='safe-dom.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>

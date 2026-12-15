@@ -1,0 +1,9 @@
+{
+  "schema_version": "stratscorer.ai-eval-baseline.v2",
+  "minimum_fixture_count": 9,
+  "required_fixture_assertion_pass_rate": 1.0,
+  "required_topic_coverage_rate": 0.98,
+  "network_calls_allowed_offline": 0,
+  "credentials_allowed_offline": false,
+  "unknown_cost_must_remain_unknown": true
+}

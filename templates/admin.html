@@ -1,0 +1,560 @@
+{% extends "base.html" %}
+
+{% block title %}Admin - StratScorer2026{% endblock %}
+
+{% block content %}
+<div class="admin-container compact-actions">
+    <h2>⚙️ Administration</h2>
+    <p class="page-description">Manage backtest defaults and inspect active services</p>
+
+    <nav class="backtests-nav" aria-label="Administration">
+        <a href="/admin" class="backtests-nav-link{% if tab == 'settings' %} active{% endif %}"
+            {% if tab == 'settings' %}aria-current="page"{% endif %}>Settings</a>
+        <a href="/admin/scoring" class="backtests-nav-link{% if tab == 'scoring' %} active{% endif %}"
+            {% if tab == 'scoring' %}aria-current="page"{% endif %}>Scoring Weights</a>
+        <a href="/admin/mcp" class="backtests-nav-link{% if tab == 'mcp' %} active{% endif %}"
+            {% if tab == 'mcp' %}aria-current="page"{% endif %}>MCP Server</a>
+    </nav>
+    {% if tab == "mcp" %}
+        {% include "_admin_mcp.html" %}
+    {% elif tab == "scoring" %}
+        {% include "_admin_scoring.html" %}
+    {% else %}
+    <div id="alert-container"></div>
+
+    <div class="form-section" id="aiConfiguration">
+        <h3>🤖 AI Provider</h3>
+        <p class="form-help">Configuration is read from <code>.env</code> at startup. API keys are never displayed.</p>
+        <p><strong>External processing notice:</strong> Cloud models and configured fallbacks receive metrics and derived trading rules. Archived code excerpts require opt-in. Discord can receive strategy names and result summaries.</p>
+        <pre id="aiConfigSummary" class="code-output">Loading redacted AI configuration...</pre>
+        <label><input type="checkbox" id="aiExternalAck"> I acknowledge these tests contact the configured external provider.</label>
+        <div class="form-actions">
+            <button type="button" id="refreshAiCatalog" class="btn-secondary">Refresh Model Capabilities</button>
+            <button type="button" id="testAiProvider" class="btn-secondary">Test AI Connection</button>
+            <button type="button" id="testAiContract" class="btn-primary">Test Full Narrative</button>
+        </div>
+        <pre id="aiTestResult" class="code-output">No provider test run.</pre>
+    </div>
+
+    <section class="form-section" id="discordIntegration" aria-labelledby="discordTitle">
+        <h3 id="discordTitle">Discord Integration</h3>
+        <p id="discordStatus" role="status">Loading Discord settings…</p>
+        <p class="form-help">Send selected result summaries to Discord, including strategy name,
+            timeframe, completion time, score and trading metrics. A test sends only a fixed message.</p>
+        <form id="discordSettings" autocomplete="off">
+            <div class="form-group">
+                <label for="discordWebhook">Discord webhook URL</label>
+                <input class="form-control" id="discordWebhook" type="password" maxlength="512"
+                    placeholder="https://discord.com/api/webhooks/…" autocomplete="new-password"
+                    spellcheck="false" aria-describedby="discordHelp" disabled>
+                <small id="discordHelp">Paste the complete URL from Discord → Server Settings → Integrations → Webhooks.
+                    Leave blank to keep the saved URL.</small>
+            </div>
+            <div class="form-group">
+                <label><input id="discordEnabled" type="checkbox" disabled> Enable Discord delivery</label>
+            </div>
+            <div class="form-actions">
+                <button class="btn-primary" type="submit" disabled>Save Discord</button>
+                <button class="btn-secondary" type="button" id="discordTest" disabled>Send Test Message</button>
+                <button class="btn-danger" type="button" id="discordRemove" disabled>Remove Webhook</button>
+            </div>
+            <output id="discordFeedback" role="status"></output>
+        </form>
+    </section>
+
+    <div class="form-section">
+        <h3>Backtest defaults</h3>
+        <p>Save once to apply these defaults to new jobs and downloads. Queued and running jobs keep their settings.</p>
+        <form id="backtestSettings">
+            <div class="form-group">
+                <label for="frames">Timeframes, separated by commas</label>
+                <input class="form-control" id="frames" required>
+            </div>
+            <div class="form-group">
+                <label for="dates">Backtest date range (YYYYMMDD-YYYYMMDD)</label>
+                <input class="form-control" id="dates" required>
+            </div>
+            <div class="form-group">
+                <label for="downloadDates">Spot and futures download range (YYYYMMDD-YYYYMMDD)</label>
+                <input class="form-control" id="downloadDates" required aria-describedby="rangeHint">
+                <small id="rangeHint">Include warm-up candles before the backtest. End dates are exclusive. Leave the end blank after the dash for an open range. Save, then use Freqtrade Maintenance to download and check the data.</small>
+            </div>
+            <div class="form-group">
+                <label><input id="detailEnabled" type="checkbox"> Use timeframe detail</label>
+                <label for="detailFrame">Detail timeframe</label>
+                <input class="form-control" id="detailFrame" required>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn-primary" disabled>Save defaults</button>
+                <output id="settingsStatus" role="status"></output>
+            </div>
+        </form>
+    </div>
+
+    <div class="form-section">
+        <h3>Active service settings</h3>
+        <p>Read only. Set overrides in deployment/config/runtime.env and restart Redis, web, worker and reconciler.</p>
+        <pre id="runtimeSettings"></pre>
+    </div>
+
+    <!-- Freqtrade Maintenance Section -->
+    <div class="form-section" style="margin-top: 2rem;">
+        <h3>🤖 Freqtrade Maintenance</h3>
+        <p class="form-help">Execute freqtrade commands and manage trading bot operations</p>
+
+        <div class="freqtrade-commands">
+            <div class="command-grid">
+                <!-- Info Commands -->
+                <button type="button" class="btn-secondary ft-cmd" data-cmd="status">
+                    📊 Status
+                </button>
+                <button type="button" class="btn-secondary ft-cmd" data-cmd="version">
+                    ℹ️ Version
+                </button>
+                <button type="button" class="btn-secondary ft-cmd" data-cmd="list-strategies">
+                    📋 List Strategies
+                </button>
+                <button type="button" class="btn-secondary ft-cmd" data-cmd="list-exchanges">
+                    🏦 List Exchanges
+                </button>
+                <button type="button" class="btn-secondary ft-cmd" data-cmd="list-pairs">
+                    💱 List Pairs
+                </button>
+                <button type="button" class="btn-secondary ft-cmd" data-cmd="list-markets">
+                    🌐 List Markets
+                </button>
+
+                <!-- Data Download Commands -->
+                <button type="button" class="btn-primary ft-cmd" data-cmd="download-spot-data">
+                    📥 Download Spot Data
+                </button>
+                <button type="button" class="btn-primary ft-cmd" data-cmd="download-futures-data">
+                    📥 Download Futures Data
+                </button>
+
+                <button type="button" class="btn-primary ft-cmd" data-cmd="download-btc-benchmark"
+                        aria-describedby="btcDownloadHelp">
+                    📥 Download BTC Benchmark
+                </button>
+
+                <!-- Data Listing Commands -->
+                <button type="button" class="btn-secondary ft-cmd" data-cmd="list-spot-data">
+                    📋 List Spot Data
+                </button>
+                <button type="button" class="btn-secondary ft-cmd" data-cmd="list-futures-data">
+                    📋 List Futures Data
+                </button>
+            </div>
+        </div>
+
+        <p id="btcDownloadHelp" class="form-help">
+            BTC/USDT · Binance Spot · 1 day · 2017-08-17 to 2026-11-30 UTC.
+            This fixed benchmark is independent of the Freqtrade candle settings.
+            <span id="btcDownloadStatus">{{ btc_status }}</span>
+        </p>
+        <div class="command-output-container" style="margin-top: 1.5rem;">
+            <h4 style="color: var(--text-primary); margin-bottom: 0.5rem;">Command Output</h4>
+            <div id="freqtradeOutput" class="code-output">
+                <pre>No command executed yet. Click a button above to run a freqtrade command.</pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-section" id="cleanupMaintenance" style="margin-top: 2rem;">
+        <h3>🧹 Result Cleanup Maintenance</h3>
+        <p class="form-help">Audit completed cleanup manifests and restore recoverably retired strategy sources. Permanent purge and VACUUM remain command-line maintenance operations requiring a verified backup.</p>
+        <button type="button" id="refreshCleanupMaintenance" class="btn-secondary">Refresh cleanup history</button>
+        <h4 class="maintenance-subheading">Stale batch recovery</h4>
+        <p id="staleBatchHelp" class="form-help">Scan Redis and the database for abandoned batches. Reconciliation preserves completed results and atomically marks only unfinished batch items as aborted.</p>
+        <button type="button" id="scanStaleBatches" class="btn-secondary" aria-describedby="staleBatchHelp">Scan for stale batches</button>
+        <div id="staleBatchStatus" class="status-message" role="status" aria-live="polite">Not scanned.</div>
+        <div id="staleBatchList" class="context-list" aria-live="polite"></div>
+        <h4>Recent cleanup operations</h4>
+        <div id="cleanupOperationHistory" class="context-list">Loading cleanup history…</div>
+        <h4>Retired strategy sources</h4>
+        <div id="retiredSourceList" class="context-list">Loading retired sources…</div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if tab == "mcp" %}
+<script defer src="{{ url_for('static', filename='admin-mcp.js', v=app_version) }}"></script>
+{% elif tab == "scoring" %}
+<script defer src="{{ url_for('static', filename='admin-scoring.js', v=app_version) }}"></script>
+{% else %}
+<script defer src="{{ url_for('static', filename='admin-discord.js', v=app_version) }}"></script>
+<script>
+    async function loadAiConfig(refreshCatalog = false) {
+        const response = await fetch('/api/analysis/config' + (refreshCatalog ? '?refresh_catalog=1' : ''));
+        const data = await response.json();
+        document.getElementById('aiConfigSummary').textContent = JSON.stringify(data, null, 2);
+    }
+
+    loadAiConfig();
+    document.getElementById('refreshAiCatalog').addEventListener('click', () => loadAiConfig(true));
+    async function testAiProvider(mode) {
+        const target = document.getElementById('aiTestResult');
+        target.textContent = mode === 'narrative' ? 'Testing a complete narrative response...' : 'Testing connection...';
+        const response = await fetch('/api/analysis/provider-test', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                acknowledge_external_processing: document.getElementById('aiExternalAck').checked,
+                mode: mode
+            })
+        });
+        const data = await response.json();
+        target.textContent = JSON.stringify(data, null, 2);
+    }
+    document.getElementById('testAiProvider').addEventListener('click', () => testAiProvider('connection'));
+    document.getElementById('testAiContract').addEventListener('click', () => testAiProvider('narrative'));
+
+    // Show alert message
+    function showAlert(message, type = 'info') {
+        const alertContainer = document.getElementById('alert-container');
+        const alertClass = type === 'error' ? 'alert-error' : type === 'success' ? 'alert-success' : 'alert-info';
+
+        alertContainer.innerHTML = `
+            <div class="alert ${alertClass}">
+                ${message}
+            </div>
+        `;
+
+        // Auto-dismiss after 5 seconds
+        setTimeout(() => {
+            alertContainer.innerHTML = '';
+        }, 5000);
+    }
+
+    const field = id => document.getElementById(id);
+    const settings = field('backtestSettings');
+    fetch('/api/system-params').then(r => r.json()).then(data => {
+        field('runtimeSettings').textContent = JSON.stringify(data, null, 2);
+    });
+    fetch('/api/config/file').then(r => r.json()).then(data => {
+        field('frames').value = data.bt_tf.join(', ');
+        field('dates').value = data.bt_tr;
+        field('downloadDates').value = data.data_download_timerange;
+        field('detailEnabled').checked = data.use_timeframe_detail;
+        field('detailFrame').value = data.timeframe_detail;
+        settings.querySelector('button').disabled = false;
+    }).catch(() => field('settingsStatus').textContent = 'Could not load settings.');
+    settings.addEventListener('submit', async event => {
+        event.preventDefault();
+        try {
+            const response = await fetch('/api/config/file', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    bt_tf: field('frames').value.split(',').map(value => value.trim()),
+                    bt_tr: field('dates').value.trim(),
+                    data_download_timerange: field('downloadDates').value.trim(),
+                    use_timeframe_detail: field('detailEnabled').checked,
+                    timeframe_detail: field('detailFrame').value.trim()
+                })
+            });
+            const result = await response.json();
+            field('settingsStatus').textContent = result.message || result.error;
+        } catch {
+            field('settingsStatus').textContent = 'Could not save settings.';
+        }
+    });
+
+    // Freqtrade command execution with real-time output streaming
+    document.querySelectorAll('.ft-cmd').forEach(button => {
+        button.addEventListener('click', async () => {
+            const command = button.getAttribute('data-cmd');
+            const isBenchmark = command === 'download-btc-benchmark';
+            if (isBenchmark && !window.confirm(
+                'Download the fixed BTC/USDT benchmark from Binance for local use? ' +
+                'Check the provider terms first. The verified download takes precedence over ' +
+                'the checkout copy. Existing files are never overwritten.'
+            )) return;
+            const setBusy = busy => {
+                document.querySelectorAll('.ft-cmd').forEach(item => { item.disabled = busy; });
+            };
+            setBusy(true);
+            const outputDiv = document.getElementById('freqtradeOutput');
+            const outputPre = outputDiv.querySelector('pre');
+
+            // Show loading state
+            outputDiv.classList.remove('error', 'success');
+            outputDiv.classList.add('loading');
+
+            // Show different messages for download commands (they take longer)
+            const isDownloadCmd = command.includes('download');
+            const loadingMsg = isDownloadCmd
+                ? `Executing: ${command}...\n\n⏳ Downloading data... Streaming live output below...\n\n`
+                : `Executing: ${command}...\n\n`;
+
+            outputPre.textContent = loadingMsg;
+
+            try {
+                // Start the command
+                const response = await fetch('/api/freqtrade/command', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ command: command })
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    outputDiv.classList.remove('loading');
+                    outputDiv.classList.add('error');
+                    setBusy(false);
+                    outputPre.textContent = `Error executing command: ${command}\n\n${result.error || 'Unknown error'}`;
+                    return;
+                }
+
+                // Start polling for output
+                const jobId = result.job_id;
+                let nextStart = 0;
+                let allLines = [];
+                let consecutiveFailures = 0;  // Track consecutive failures, not total attempts
+                let isCompleted = false;  // Track completion to avoid spurious errors
+                const maxConsecutiveFailures = 60;  // Allow 60 consecutive failures (60 seconds of retries)
+
+                // Even if Redis recovers without a terminal marker, stop polling.
+                const budget = result.timeout_seconds ?? (isBenchmark ? 1800 : 7200);
+                const deadline = performance.now() + (budget + 60) * 1000;
+                const pollOutput = async () => {
+                    if (performance.now() >= deadline) {
+                        setBusy(false);
+                        outputDiv.classList.remove('loading');
+                        outputDiv.classList.add('error');
+                        outputPre.textContent += '\n\nFinal status unavailable. Check command output and services before retrying.';
+                        return;
+                    }
+                    try {
+                        // Add timeout to fetch to prevent hanging
+                        const controller = new AbortController();
+                        const timeoutId = setTimeout(() => controller.abort(), 30000);  // 30 second timeout
+
+                        const outputResponse = await fetch(`/api/freqtrade/output/${jobId}?start=${nextStart}`, {
+                            signal: controller.signal
+                        });
+                        clearTimeout(timeoutId);
+
+                        if (!outputResponse.ok) {
+                            throw new Error(`HTTP ${outputResponse.status}: ${outputResponse.statusText}`);
+                        }
+
+                        const outputData = await outputResponse.json();
+
+                        // Reset failure counter on successful fetch
+                        consecutiveFailures = 0;
+
+                        // Append new lines
+                        if (outputData.lines && outputData.lines.length > 0) {
+                            allLines = allLines.concat(outputData.lines);
+                            nextStart = outputData.next_start;
+
+                            // Update display with all lines
+                            const timestamp = new Date().toLocaleString();
+                            outputPre.textContent = `[${timestamp}] Command: ${command}\n\n${allLines.join('\n')}`;
+
+                            // Auto-scroll to bottom
+                            outputDiv.scrollTop = outputDiv.scrollHeight;
+                        } else {
+                            // No new lines, but still polling - update timestamp to show activity
+                            const timestamp = new Date().toLocaleString();
+                            const lines = allLines.join('\n');
+                            outputPre.textContent = `[${timestamp}] Command: ${command}\n\n${lines}\n\n⏳ Waiting for more output... (polling every 0.5s)`;
+                            outputDiv.scrollTop = outputDiv.scrollHeight;
+                        }
+
+                        // Check if completed
+                        if (outputData.completed) {
+                            setBusy(false);
+                            isCompleted = true;  // Mark as completed
+                            outputDiv.classList.remove('loading');
+
+                            if (outputData.error) {
+                                outputDiv.classList.add('error');
+                                outputPre.textContent += `\n\n❌ Error: ${outputData.error}`;
+                            } else if (outputData.exit_code !== 0) {
+                                outputDiv.classList.add('error');
+                                outputPre.textContent += `\n\n❌ Command failed with exit code ${outputData.exit_code}`;
+                            } else {
+                                if (isBenchmark) {
+                                    document.getElementById('btcDownloadStatus').textContent = 'Verified benchmark installed.';
+                                }
+                                outputDiv.classList.add('success');
+                                outputPre.textContent += `\n\n✅ Command completed successfully!`;
+                            }
+                            return;  // Stop polling immediately
+                        } else {
+                            // Continue polling every 500ms
+                            setTimeout(pollOutput, 500);
+                        }
+                    } catch (error) {
+                        // If already completed successfully, ignore any subsequent errors
+                        if (isCompleted) {
+                            return;
+                        }
+
+                        // Increment consecutive failure counter
+                        consecutiveFailures++;
+
+                        // Log the error but keep retrying
+                        console.log(`Polling failure ${consecutiveFailures}/${maxConsecutiveFailures}:`, error.message);
+
+                        if (consecutiveFailures < maxConsecutiveFailures) {
+                            // Don't show error message, just retry silently for transient issues
+                            setTimeout(pollOutput, 1000);  // Retry after 1 second
+                            return;
+                        }
+
+                        setBusy(false);
+                        // Only show error if we've had too many consecutive failures
+                        outputDiv.classList.remove('loading');
+                        outputDiv.classList.add('error');
+                        outputPre.textContent += `\n\n❌ Connection lost: ${consecutiveFailures} consecutive failures. Last error: ${error.message}`;
+                    }
+                };
+
+                // Start polling
+                pollOutput();
+
+            } catch (error) {
+                outputDiv.classList.remove('loading');
+                outputDiv.classList.add('error');
+                setBusy(false);
+                outputPre.textContent = `Network error:\n\n${error.message}`;
+            }
+        });
+    });
+
+    async function loadCleanupMaintenance() {
+        const [operationsResponse, retiredResponse] = await Promise.all([
+            fetch('/api/results/cleanup/operations'), fetch('/api/results/retired-sources')
+        ]);
+        const operations = await operationsResponse.json();
+        const retired = await retiredResponse.json();
+        const history = document.getElementById('cleanupOperationHistory');
+        StratScorerDOM.clear(history);
+        (operations.operations || []).forEach(operation => {
+            const row = StratScorerDOM.element('div');
+            row.appendChild(StratScorerDOM.element('strong', {text: `${operation.status}: ${operation.result_count} result(s)`}));
+            row.appendChild(StratScorerDOM.element('code', {text: operation.id}));
+            if (operation.status === 'partial' || operation.status === 'running') {
+                const action = operation.status === 'partial' ? 'retry' : 'recover';
+                const button = StratScorerDOM.element('button', {className: 'btn-secondary', text: action === 'retry' ? 'Retry cleanup' : 'Recover interruption'});
+                button.type = 'button';
+                button.addEventListener('click', async () => {
+                    const response = await fetch(`/api/results/cleanup/operations/${operation.id}/${action}`, {method: 'POST'});
+                    const data = await response.json();
+                    if (!response.ok) return showAlert(data.error || `${action} failed`, 'error');
+                    showAlert(`Cleanup operation is now ${data.status}`, 'success');
+                    loadCleanupMaintenance();
+                });
+                row.appendChild(button);
+            }
+            history.appendChild(row);
+        });
+        if (!(operations.operations || []).length) history.textContent = 'No cleanup operations.';
+        const target = document.getElementById('retiredSourceList');
+        StratScorerDOM.clear(target);
+        (retired.sources || []).forEach(source => {
+            const row = StratScorerDOM.element('div');
+            row.appendChild(StratScorerDOM.element('strong', {text: source.strategy_name}));
+            row.appendChild(StratScorerDOM.element('code', {text: source.retired_path}));
+            if (!source.restored_at) {
+                const button = StratScorerDOM.element('button', {className: 'btn-secondary', text: 'Restore'});
+                button.type = 'button';
+                button.addEventListener('click', async () => {
+                    const response = await fetch(`/api/results/retired-sources/${source.id}/restore`, {method: 'POST'});
+                    const data = await response.json();
+                    if (!response.ok) return showAlert(data.error || 'Restore failed', 'error');
+                    showAlert(`Restored ${source.strategy_name}`, 'success');
+                    loadCleanupMaintenance();
+                });
+                row.appendChild(button);
+            } else row.appendChild(StratScorerDOM.element('span', {text: `Restored ${source.restored_at}`}));
+            target.appendChild(row);
+        });
+        if (!(retired.sources || []).length) target.textContent = 'No retired strategy sources.';
+    }
+    document.getElementById('refreshCleanupMaintenance').addEventListener('click', loadCleanupMaintenance);
+
+    async function scanStaleBatches() {
+        const button = document.getElementById('scanStaleBatches');
+        const status = document.getElementById('staleBatchStatus');
+        const target = document.getElementById('staleBatchList');
+        button.disabled = true;
+        button.textContent = 'Scanning…';
+        status.textContent = 'Checking database and Redis/RQ state…';
+        StratScorerDOM.clear(target);
+        try {
+            const response = await fetch('/api/admin/stale-batches');
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Stale batch scan failed');
+            status.textContent = data.count
+                ? `${data.count} stale batch${data.count === 1 ? '' : 'es'} found.`
+                : 'No stale batches found.';
+            (data.batches || []).forEach(batch => {
+                const row = StratScorerDOM.element('div', {className: 'stale-batch-row'});
+                const summary = StratScorerDOM.element('div', {className: 'stale-batch-summary'});
+                summary.appendChild(StratScorerDOM.element('strong', {
+                    text: `${batch.id} · ${batch.status}`
+                }));
+                summary.appendChild(StratScorerDOM.element('span', {
+                    className: 'stale-batch-counts',
+                    text: `${batch.unfinished_items} unfinished; ${batch.completed_items} completed result item(s) preserved. RQ: ${batch.rq_status}.`
+                }));
+                summary.appendChild(StratScorerDOM.element('span', {
+                    className: 'form-help', text: batch.reason
+                }));
+                row.appendChild(summary);
+                const reconcile = StratScorerDOM.element('button', {
+                    className: 'btn-danger', text: `Reconcile ${batch.id}`
+                });
+                reconcile.type = 'button';
+                reconcile.addEventListener('click', async () => {
+                    const message = batch.status === 'enqueue_unknown'
+                        ? `Mark unconfirmed batch ${batch.id} and its pending items as failed?`
+                        : `Reconcile ${batch.id}? ${batch.unfinished_items} unfinished item(s) will be marked aborted. Completed results will be preserved.`;
+                    if (!window.confirm(message)) return;
+                    reconcile.disabled = true;
+                    reconcile.textContent = 'Reconciling…';
+                    try {
+                        const response = await fetch(
+                            `/api/admin/stale-batches/${encodeURIComponent(batch.id)}/reconcile`,
+                            {method: 'POST'}
+                        );
+                        const outcome = await response.json();
+                        if (!response.ok) throw new Error(outcome.error || 'Reconciliation failed');
+                        showAlert(
+                            outcome.status === 'failed'
+                                ? `Marked ${outcome.failed_items} items failed in ${outcome.batch_id}.`
+                                : `Aborted ${outcome.unfinished_items_aborted} unfinished items in ${outcome.batch_id}. Preserved ${outcome.completed_items_preserved} completed items.`,
+                            'success'
+                        );
+                        await scanStaleBatches();
+                    } catch (error) {
+                        showAlert(error.message, 'error');
+                        reconcile.disabled = false;
+                        reconcile.textContent = `Reconcile ${batch.id}`;
+                    }
+                });
+                row.appendChild(reconcile);
+                target.appendChild(row);
+            });
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Scan for stale batches';
+        }
+    }
+
+    document.getElementById('scanStaleBatches').addEventListener('click', scanStaleBatches);
+    loadCleanupMaintenance().catch(error => {
+        document.getElementById('cleanupOperationHistory').textContent = error.message;
+    });
+</script>
+{% endif %}
+{% endblock %}

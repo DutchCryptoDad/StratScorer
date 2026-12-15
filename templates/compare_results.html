@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Compare Backtests · StratScorer2026{% endblock %}
+
+{% macro plot_row(field, label, note='') %}
+<tr class="comparison-plot-row">
+    <th scope="row">
+        {{ label }}
+        {% if note %}<small class="text-muted">{{ note }}</small>{% endif %}
+        {% if field == 'outcomes' %}
+        <small class="comparison-outcomes-key"><span>Wins</span><span>Draws</span><span>Losses</span></small>
+        {% endif %}
+    </th>
+    {% for run in charts.runs %}
+    <td>
+        {% if run[field] is defined and run[field] is not none %}
+            {% if field == 'outcomes' and run.outcomes|sum == 0 %}
+            <span class="text-muted">No trades</span>
+            {% else %}
+            <div class="comparison-plot{% if field == 'outcomes' %} comparison-plot-short{% endif %}"
+                 data-comparison-plot="{{ field }}" data-run-index="{{ loop.index0 }}"
+                 role="img" aria-label="{{ label }} for {{ run.name }}, {{ run.timeframe or 'unknown timeframe' }}, run {{ run.id }}"></div>
+            {% endif %}
+        {% else %}
+        <span class="text-muted">No data</span>
+        {% endif %}
+    </td>
+    {% endfor %}
+</tr>
+{% endmacro %}
+
+{% block content %}
+<section class="results-workspace comparison-page" aria-labelledby="comparisonHeading">
+    <div class="workspace-heading">
+        <h2 id="comparisonHeading">Compare backtest results</h2>
+        <div class="section-actions">
+            {% if result_ids %}
+            <a class="btn-secondary" href="{{ url_for('compare_results_page', id=result_ids, export='word') }}">Export to Word</a>
+            <a class="btn-secondary" href="{{ url_for('compare_results_page', id=result_ids, export='markdown') }}">Export to Markdown</a>
+            {% endif %}
+            <a class="btn-secondary" href="{{ url_for('index') }}">All Results</a>
+        </div>
+    </div>
+    {% if error %}
+    <p class="error" role="alert">{{ error }}</p>
+    {% else %}
+    <p class="text-muted">Table values cover each run’s own test period. A dash indicates missing data. Descriptive metrics and ties across the row stay uncolored.</p>
+    {% if charts.dates %}
+    <p class="text-muted">Chart period: {{ charts.start }} to {{ charts.end }} (UTC). Each chart row shares the same scale.</p>
+    {% else %}
+    <p class="text-muted" role="status">{{ charts.message }}</p>
+    {% endif %}
+    <div class="comparison-legend" aria-label="Relative rank within each row">
+        <span class="comparison-ranked" style="--comparison-rank: 100">Best in row</span>
+        <span class="comparison-ranked" style="--comparison-rank: 50">Middle</span>
+        <span class="comparison-ranked" style="--comparison-rank: 0">Worst in row</span>
+    </div>
+    <div class="table-container comparison-scroll" tabindex="0" role="region" aria-label="Scroll to see all results">
+        <table class="comparison-table" style="--run-count: {{ results|length }}">
+            <thead>
+                <tr>
+                    <th scope="col">Metric</th>
+                    {% for result in results %}
+                    <th scope="col">
+                        <span class="comparison-strategy">{{ result.strategy_name }}</span>
+                        <a href="{{ url_for('report_page', result_id=result.id) }}">View report #{{ result.id }}</a>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            {% for group, metrics in groups %}
+            <tbody>
+                <tr class="comparison-group">
+                    <th scope="rowgroup" colspan="{{ results|length + 1 }}">{{ group }}</th>
+                </tr>
+                {% if group == 'Performance' and charts.dates %}
+                    {{ plot_row('equity', 'Realized equity', 'Starts at 100') }}
+                {% elif group == 'Risk and adjusted return' and charts.dates %}
+                    {{ plot_row('drawdown', 'Realized drawdown', 'From the peak within the shared period') }}
+                {% elif group == 'Trade statistics' and charts.runs | selectattr('outcomes') | list %}
+                    {{ plot_row('outcomes', 'Trade outcomes', 'Full test period') }}
+                {% endif %}
+                {% for label, values in metrics %}
+                <tr>
+                    <th scope="row">{{ label }}</th>
+                    {% for value, rank in values %}
+                    <td{% if rank is not none %} class="comparison-ranked" style="--comparison-rank: {{ rank }}"{% endif %}>
+                        {{ value }}{% if rank == 100 %}<span class="sr-only"> (best in row)</span>
+                        {% elif rank == 0 %}<span class="sr-only"> (worst in row)</span>{% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+                {% if group == 'Performance' and charts.dates %}
+                    {{ plot_row('monthly', 'Monthly returns', '* Partial month') }}
+                {% endif %}
+            </tbody>
+            {% endfor %}
+        </table>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if charts %}
+<script id="comparisonChartData" type="application/json">{{ charts|tojson }}</script>
+<script src="{{ url_for('static', filename='lib/echarts.min.js') }}"></script>
+<script src="{{ url_for('static', filename='comparison-charts.js', v=app_version) }}"></script>
+{% endif %}
+{% endblock %}

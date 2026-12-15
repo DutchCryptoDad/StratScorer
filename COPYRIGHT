@@ -1,0 +1,16 @@
+StratScorer
+Copyright (C) 2026 DutchCryptoDad
+
+SPDX-License-Identifier: AGPL-3.0-only
+
+DutchCryptoDad licenses the original StratScorer code, documentation and favicon
+under version 3 only of the GNU Affero General Public License, as published
+by the Free Software Foundation. See LICENSE for the complete terms.
+
+StratScorer is distributed without any warranty, to the extent permitted
+by applicable law. See sections 15 and 16 of LICENSE.
+
+Third-party software, artwork and market data retain their own terms.
+This grant excludes the bundled Apache ECharts library and
+the BTC benchmark data. It grants no additional rights to external
+dependencies, user strategies or backtest data.

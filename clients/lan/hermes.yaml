@@ -1,0 +1,3 @@
+mcp_servers:
+  stratscorer:
+    url: "http://SERVER_IP:5000/mcp"

@@ -1,0 +1,20 @@
+<section class="form-section" aria-labelledby="scoring-heading">
+    <h3 id="scoring-heading">Strategy scoring weights</h3>
+    <p class="form-help">Set how much each indicator contributes to the score. The weights must total 100%.
+        These weights affect Score. Strategy League selects by Overall, then Confidence, then Score.</p>
+    <p class="form-help">Missing inputs earn no points. Small samples remain visible with evidence warnings.
+        Earlier scores remain in score history.</p>
+    <form id="scoring-weights-form">
+        <fieldset id="scoring-weights-fields" disabled>
+            <legend>Indicator weights (%)</legend>
+            <div class="scoring-weight-grid" id="scoring-weights-inputs"></div>
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">Recalculate strategy scores</button>
+                <button type="button" class="btn-secondary" id="scoring-weights-reset">Use default weights</button>
+            </div>
+        </fieldset>
+        <p id="scoring-weights-total" aria-live="polite"></p>
+        <p id="scoring-weights-status" role="status">Loading scoring weights…</p>
+    </form>
+    <a href="/league">View Strategy League</a>
+</section>

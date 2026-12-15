@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Documentation - StratScorer2026{% endblock %}
+
+{% block content %}
+<div class="docs-container">
+    <!-- Sidebar: 20% width -->
+    <aside class="docs-sidebar">
+        <h2>Documentation</h2>
+        <div id="docsList" class="docs-list">
+            <div class="loading">Loading documents...</div>
+        </div>
+    </aside>
+
+    <!-- Content area: 80% width -->
+    <main class="docs-content">
+        <div id="docsContent" class="markdown-body">
+            <div class="welcome-message">
+                <h1>StratScorer Documentation</h1>
+                <p>Select a document from the sidebar to begin reading.</p>
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='docs.js', v=app_version) }}"></script>
+{% endblock %}

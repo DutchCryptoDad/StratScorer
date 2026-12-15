@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Backtest Activity · StratScorer2026{% endblock %}
+
+{% block content %}
+<div class="run-backtest-container">
+    <div class="workspace-heading"><div><p class="eyebrow">Backtests</p><h2>Activity</h2><p class="subtitle">Monitor active work and review recent jobs.</p></div></div>
+    {% include "_backtests_nav.html" %}
+
+    {% if job_id %}
+    <section id="statusSection" class="status-section" aria-labelledby="jobStatusHeading">
+        <div class="section-header"><h3 id="jobStatusHeading">Job status</h3><a href="/run/activity" class="btn-secondary">All activity</a></div>
+        <div id="statusContent" class="status-content" aria-live="polite"><p class="loading">Loading job…</p></div>
+        <section id="jobProgress" class="job-progress" aria-labelledby="jobProgressHeading" hidden>
+            <div class="job-progress-header">
+                <h4 id="jobProgressHeading">Backtest progress</h4>
+                <span id="jobProgressCount"></span>
+            </div>
+            <progress id="jobProgressBar" aria-labelledby="jobProgressHeading"></progress>
+            <ul id="jobTimeframes" class="job-timeframes" aria-label="Timeframe status"></ul>
+            <dl class="job-progress-clocks">
+                <div><dt>Elapsed</dt><dd id="jobElapsed">—</dd></div>
+                <div><dt>Estimated remaining</dt><dd id="jobRemaining">—</dd></div>
+            </dl>
+        </section>
+        <div id="logsSection" class="logs-section"><h4>Live logs</h4><div id="logsContainer" class="logs-container"><pre id="logsContent"></pre></div></div>
+    </section>
+    {% endif %}
+
+    <section class="jobs-section" aria-labelledby="recentJobsHeading">
+        <div class="section-header"><div><h3 id="recentJobsHeading">Recent jobs</h3><div class="queue-status" id="queueStatus" aria-live="polite"><span class="status-badge">Loading queue…</span></div></div><button id="deleteJobsBtn" type="button" class="btn-danger" disabled>Delete selected</button></div>
+        <div class="data-toolbar activity-toolbar">
+            <label for="jobsSearch"><span>Search</span><input id="jobsSearch" class="form-control" type="search" placeholder="Strategy or job ID"></label>
+            <label for="jobsStatusFilter"><span>Status</span><select id="jobsStatusFilter" class="form-control"><option value="">All statuses</option><option value="enqueue_unknown">Queue unconfirmed</option><option value="queued">Queued</option><option value="started">Running</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="aborted">Aborted</option><option value="canceled">Canceled</option></select></label>
+        </div>
+        <div class="table-container"><table id="jobsTable"><thead><tr><th class="select-col"><input type="checkbox" id="selectAllJobs" aria-label="Select deletable jobs on this page"></th><th>ID</th><th>Strategy</th><th>Timeframe</th><th>Status</th><th>Created</th><th>Error</th><th>Actions</th></tr></thead><tbody id="jobsBody"><tr><td colspan="8" class="loading">Loading jobs…</td></tr></tbody></table></div>
+        <div class="pagination-bar" id="jobsPagination"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.BacktestsPage = {{ {"jobId": job_id}|tojson }};</script>
+<script src="{{ url_for('static', filename='backtests-common.js') }}"></script>
+<script src="{{ url_for('static', filename='backtest-activity.js', v=app_version) }}"></script>
+{% endblock %}

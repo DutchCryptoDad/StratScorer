@@ -1,0 +1,82 @@
+<section id="mcpConsole" aria-label="MCP Server">
+    <form class="form-section" id="mcpLogin">
+        <h3>Local operator access</h3>
+        <p class="form-help">Open this page via loopback or an SSH tunnel. The token stays in this tab until you lock or reload it.</p>
+        <div class="mcp-line">
+            <label for="operatorToken">Operator token</label>
+            <input id="operatorToken" class="form-control" type="password" autocomplete="off" required>
+            <button type="submit" class="btn-primary">Unlock</button>
+        </div>
+    </form>
+    <p id="mcpNotice" role="status" aria-live="polite"></p>
+    <div id="mcpPanel" hidden>
+        <div class="form-section">
+            <div class="mcp-line">
+                <h3>Streamable HTTP</h3>
+                <span id="mcpHeartbeat"></span>
+                <button type="button" class="btn-secondary" id="mcpRefresh">Refresh</button>
+                <button type="button" class="btn-secondary" id="mcpLock">Lock</button>
+            </div>
+            <p class="form-help" id="mcpDetails"></p>
+            <form id="mcpPolicy" class="mcp-line">
+                <label><input id="mcpEnabled" type="checkbox"> Enable remote access</label>
+                <label><input id="mcpSource" type="checkbox"> Allow source access</label>
+                <label><input id="mcpWrites" type="checkbox"> Allow proposals</label>
+                <label>Port <input id="mcpPort" type="number" min="1024" max="65535" required></label>
+                <button type="submit" class="btn-primary">Save policy</button>
+            </form>
+            <p class="form-help">Changes apply to remote requests. Restart the adapter after changing the port. Local STDIO remains read-only. Audit logging stays on.</p>
+        </div>
+        <div class="form-section">
+            <h3>Client access</h3>
+            <div id="mcpLan" hidden>
+                <p class="form-help" id="lanReadHelp" hidden>Read only. Anyone who can reach this URL can read results without signing in. HTTP is unencrypted.</p>
+                <p class="form-help" id="lanAuthHelp">Trusted network only. HTTP carries unencrypted requests and tokens. Use one client ID per installation.</p>
+                <p class="mcp-line"><strong id="mcpUrl"></strong></p>
+                <form id="mcpIssue" class="mcp-line">
+                    <label for="lanName">LAN client ID</label>
+                    <input class="form-control" id="lanName" required pattern="lan:[A-Za-z0-9._\-]{1,64}" placeholder="lan:codex-office">
+                    <button class="btn-primary" type="submit">Issue or rotate token</button>
+                </form>
+                <div id="lanSecret" hidden>
+                    <p class="form-help">Copy once to the client’s STRATSCORER_MCP_TOKEN environment variable. Close this message after saving.</p>
+                    <div class="mcp-line">
+                        <input aria-label="New LAN bearer token" readonly class="form-control" id="lanToken">
+                        <button class="btn-secondary" type="button" id="clearToken">Dismiss</button>
+                    </div>
+                </div>
+                <details>
+                    <summary>Workstation configuration</summary>
+                    <label for="lanFormat">Client</label>
+                    <select id="lanFormat"><option>Codex</option><option>Claude Code</option><option>Hermes</option><option>OpenClaw</option></select>
+                    <pre id="lanConfig"></pre>
+                    <button type="button" id="copyLan" class="btn-secondary">Copy configuration</button>
+                </details>
+            </div>
+            <p class="form-help" id="grantHelp">LAN IDs start with lan: and use the saved permissions. OAuth also checks token scopes. Every proposed action needs a separate decision.</p>
+            <div id="mcpClients"></div>
+            <form id="mcpClient">
+                <div class="mcp-line">
+                    <label for="mcpId">Client ID</label>
+                    <input id="mcpId" class="form-control" maxlength="200" required>
+                    <button type="submit" class="btn-primary">Save permissions</button>
+                </div>
+                <div class="mcp-line">
+                    {% for code, label in [('read','Read'),('source','Source'),('run','Run'),('abort','Abort'),('campaign','Campaign'),('note','Note'),('upload','Upload')] %}
+                    <label><input type="checkbox" name="scope" value="{{ code }}" {% if code == 'read' %}checked disabled{% endif %}> {{ label }}</label>
+                    {% endfor %}
+                </div>
+            </form>
+        </div>
+        <div class="form-section">
+            <h3>Proposals</h3>
+            <p class="form-help">Check the exact parameters and identity. Approval runs the action once. Uploads stay in quarantine. Pending requests expire after 15 minutes.</p>
+            <div id="mcpProposals"></div>
+        </div>
+        <div class="form-section">
+            <h3>Recent activity</h3>
+            <p class="form-help">Latest 100 events · 2,000 retained · Times shown in your time zone</p>
+            <div id="mcpHistory"></div>
+        </div>
+    </div>
+</section>

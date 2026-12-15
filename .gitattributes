@@ -1,0 +1,6 @@
+/LICENSE text eol=lf
+/static/lib/echarts.min.js -text
+/static/lib/echarts-6.1.0/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+/static/favicon.ico -text
+/btc-data/*.feather export-ignore
+/btc-data/*.zip export-ignore

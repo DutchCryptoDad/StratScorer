@@ -1,0 +1,10 @@
+{
+  "mcp": {
+    "servers": {
+      "stratscorer": {
+        "transport": "streamable-http",
+        "url": "http://SERVER_IP:5000/mcp"
+      }
+    }
+  }
+}
